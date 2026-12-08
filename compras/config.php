@@ -30,8 +30,8 @@ $SIDE = [
   ['departamentos', 'bi-diagram-3-fill', 'Departamentos', 1],
   ['articulos', 'bi-box-seam-fill', 'Artículos', 1],
   ['proveedores', 'bi-truck', 'Proveedores', 1],
-  ['solicitudes', 'bi-cart-plus-fill', 'Solicitudes de artículos', 0],
-  ['ordenes', 'bi-file-earmark-text-fill', 'Órdenes de compra', 0],
+  ['solicitudes', 'bi-cart-plus-fill', 'Solicitudes de artículos', 1],
+  ['ordenes', 'bi-file-earmark-text-fill', 'Órdenes de compra', 1],
   ['consultas', 'bi-search', 'Consultas', 0],
   ['reportes', 'bi-bar-chart-fill', 'Reportes', 0],
 ];

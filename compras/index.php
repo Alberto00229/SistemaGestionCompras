@@ -1,29 +1,36 @@
 <?php
 require 'config.php';
 $m = $_GET['m'] ?? 'empleados';
-if (!isset($MODULES[$m])) $m = 'empleados';
-$M = $MODULES[$m]; $T = $M['table']; $q = trim($_GET['q'] ?? '');
+$CUSTOM_MODULES = ['solicitudes' => 'Solicitudes de artículos', 'ordenes' => 'Órdenes de compra'];
+$isCustom = isset($CUSTOM_MODULES[$m]);
+if (!$isCustom && !isset($MODULES[$m])) $m = 'empleados';
 
-$sel = ['t.*']; $joins = []; $txt = []; $opts = [];
-$ji = 0;
-foreach ($M['f'] as $k => $f) {
-    if ($f[1] === 'fk') {
-        $alias = "fk$ji"; $ji++;
-        $joins[] = "LEFT JOIN {$f[2]} $alias ON $alias.id = t.$k";
-        $sel[] = "$alias.nombre AS {$k}_txt";
-        $txt[] = "$alias.nombre";
-        $opts[$k] = $db->query("SELECT id,nombre FROM {$f[2]} WHERE estado=1 ORDER BY nombre")->fetchAll();
-    } elseif ($f[1] !== 'estado') $txt[] = "t.$k";
+if (!$isCustom) {
+    $M = $MODULES[$m]; $T = $M['table']; $q = trim($_GET['q'] ?? '');
+    $sel = ['t.*']; $joins = []; $txt = []; $opts = [];
+    $ji = 0;
+    foreach ($M['f'] as $k => $f) {
+        if ($f[1] === 'fk') {
+            $alias = "fk$ji"; $ji++;
+            $joins[] = "LEFT JOIN {$f[2]} $alias ON $alias.id = t.$k";
+            $sel[] = "$alias.nombre AS {$k}_txt";
+            $txt[] = "$alias.nombre";
+            $opts[$k] = $db->query("SELECT id,nombre FROM {$f[2]} WHERE estado=1 ORDER BY nombre")->fetchAll();
+        } elseif ($f[1] !== 'estado') $txt[] = "t.$k";
+    }
+    $sql = 'SELECT ' . implode(',', $sel) . " FROM $T t" . ($joins ? ' ' . implode(' ', $joins) : ''); $p = [];
+    if ($q !== '') { $sql .= " WHERE CONCAT_WS(' '," . implode(',', $txt) . ") LIKE ?"; $p[] = "%$q%"; }
+    $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st->fetchAll();
+    $pageTitle = $M['t'];
+} else {
+    $pageTitle = $CUSTOM_MODULES[$m];
 }
-$sql = 'SELECT ' . implode(',', $sel) . " FROM $T t" . ($joins ? ' ' . implode(' ', $joins) : ''); $p = [];
-if ($q !== '') { $sql .= " WHERE CONCAT_WS(' '," . implode(',', $txt) . ") LIKE ?"; $p[] = "%$q%"; }
-$st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st->fetchAll();
 ?>
 <!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($M['t']) ?> | Sistema de Compras</title>
+<title><?= e($pageTitle) ?> | Sistema de Compras</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 <link href="style.css" rel="stylesheet">
@@ -33,7 +40,7 @@ $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st-
   <i class="bi bi-bag-check-fill logo"></i>
   <nav>
     <a href="?m=empleados">Empleados</a><a href="?m=departamentos">Departamentos</a><a href="?m=articulos">Artículos</a><a href="?m=proveedores">Proveedores</a>
-    <a class="off" title="Próximamente">Solicitudes</a><a class="off" title="Próximamente">Órdenes de compra</a>
+    <a href="?m=solicitudes">Solicitudes</a><a href="?m=ordenes">Órdenes de compra</a>
     <a href="?m=<?= e($m) ?>" class="create" onclick="openForm();return false;"><i class="bi bi-plus-lg"></i> Crear nuevo</a>
   </nav>
 </header>
@@ -46,6 +53,9 @@ $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st-
 </aside>
 
 <main class="content">
+<?php if ($isCustom): ?>
+  <?php require $m . '_view.php'; ?>
+<?php else: ?>
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1><?= e($M['t']) ?></h1>
     <div><button class="btn btn-outline-navy"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
@@ -89,8 +99,10 @@ $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st-
       </tbody>
     </table>
   </div>
+<?php endif; ?>
 </main>
 
+<?php if (!$isCustom): ?>
 <div class="modal fade" id="modal" tabindex="-1"><div class="modal-dialog"><form class="modal-content" id="form">
   <div class="modal-header"><h5 class="modal-title" id="mtitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body">
@@ -115,8 +127,9 @@ $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st-
   <div class="modal-footer"><button type="button" class="btn btn-outline-navy" data-bs-dismiss="modal">Cancelar</button>
     <button class="btn btn-navy">Guardar</button></div>
 </form></div></div>
+<?php endif; ?>
 
-<script>const MOD = <?= json_encode($m) ?>, TITLE = <?= json_encode($M['t']) ?>;</script>
+<script>const MOD = <?= json_encode($m) ?>, TITLE = <?= json_encode($pageTitle) ?>;</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="app.js"></script>
+<script src="<?= $isCustom ? 'compras.js' : 'app.js' ?>"></script>
 </body></html>
