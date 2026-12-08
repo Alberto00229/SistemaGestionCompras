@@ -4,14 +4,18 @@ $m = $_GET['m'] ?? 'empleados';
 if (!isset($MODULES[$m])) $m = 'empleados';
 $M = $MODULES[$m]; $T = $M['table']; $q = trim($_GET['q'] ?? '');
 
-$sel = ['t.*']; $txt = []; $opts = [];
+$sel = ['t.*']; $joins = []; $txt = []; $opts = [];
+$ji = 0;
 foreach ($M['f'] as $k => $f) {
     if ($f[1] === 'fk') {
-        $sel[] = "(SELECT nombre FROM {$f[2]} x WHERE x.id=t.$k) AS {$k}_txt";
+        $alias = "fk$ji"; $ji++;
+        $joins[] = "LEFT JOIN {$f[2]} $alias ON $alias.id = t.$k";
+        $sel[] = "$alias.nombre AS {$k}_txt";
+        $txt[] = "$alias.nombre";
         $opts[$k] = $db->query("SELECT id,nombre FROM {$f[2]} WHERE estado=1 ORDER BY nombre")->fetchAll();
     } elseif ($f[1] !== 'estado') $txt[] = "t.$k";
 }
-$sql = 'SELECT ' . implode(',', $sel) . " FROM $T t"; $p = [];
+$sql = 'SELECT ' . implode(',', $sel) . " FROM $T t" . ($joins ? ' ' . implode(' ', $joins) : ''); $p = [];
 if ($q !== '') { $sql .= " WHERE CONCAT_WS(' '," . implode(',', $txt) . ") LIKE ?"; $p[] = "%$q%"; }
 $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st->fetchAll();
 ?>
@@ -28,7 +32,7 @@ $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st-
 <header class="topbar">
   <i class="bi bi-bag-check-fill logo"></i>
   <nav>
-    <a href="?m=empleados">Empleados</a><a href="?m=articulos">Artículos</a><a href="?m=proveedores">Proveedores</a>
+    <a href="?m=empleados">Empleados</a><a href="?m=departamentos">Departamentos</a><a href="?m=articulos">Artículos</a><a href="?m=proveedores">Proveedores</a>
     <a class="off" title="Próximamente">Solicitudes</a><a class="off" title="Próximamente">Órdenes de compra</a>
     <a href="?m=<?= e($m) ?>" class="create" onclick="openForm();return false;"><i class="bi bi-plus-lg"></i> Crear nuevo</a>
   </nav>
@@ -91,18 +95,19 @@ $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st-
   <div class="modal-header"><h5 class="modal-title" id="mtitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body">
     <input type="hidden" name="id">
-    <?php foreach ($M['f'] as $k => $f): $req = in_array($f[1], ['email', 'tel']) ? '' : 'required'; ?>
+    <?php foreach ($M['f'] as $k => $f): $req = ($f[3] ?? true) ? 'required' : ''; ?>
       <div class="mb-3"><label class="form-label fw-semibold"><?= e($f[0]) ?></label>
       <?php if ($f[1] === 'fk'): ?>
-        <select name="<?= $k ?>" class="form-select" required><option value="">Seleccione…</option>
+        <select name="<?= $k ?>" class="form-select" <?= $req ?>><option value="">Seleccione…</option>
           <?php foreach ($opts[$k] as $o): ?><option value="<?= $o['id'] ?>"><?= e($o['nombre']) ?></option><?php endforeach; ?></select>
       <?php elseif ($f[1] === 'select'): ?>
-        <select name="<?= $k ?>" class="form-select" required><option value="">Seleccione…</option>
+        <select name="<?= $k ?>" class="form-select" <?= $req ?>><option value="">Seleccione…</option>
           <?php foreach ($f[2] as $o): ?><option><?= e($o) ?></option><?php endforeach; ?></select>
       <?php elseif ($f[1] === 'estado'): ?>
         <select name="<?= $k ?>" class="form-select"><option value="1">Activo</option><option value="0">Inactivo</option></select>
       <?php else: ?>
-        <input name="<?= $k ?>" type="<?= $f[1] ?>" class="form-control" <?= $f[1] === 'number' ? 'min="0"' : '' ?> <?= $req ?>>
+        <?php $ph = $k === 'cedula' ? ' placeholder="11 dígitos (ej. 40212345678)"' : ($k === 'rnc' ? ' placeholder="9 u 11 dígitos"' : ''); ?>
+        <input name="<?= $k ?>" type="<?= $f[1] ?>" class="form-control" <?= $f[1] === 'number' ? 'min="0" step="1"' : '' ?><?= $ph ?> <?= $req ?>>
       <?php endif; ?></div>
     <?php endforeach; ?>
     <div class="text-danger small" id="err"></div>
