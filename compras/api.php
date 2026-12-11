@@ -22,6 +22,10 @@ if ($a === 'get' && !can('catalogos.read', $AUTH_USER)) {
 if (in_array($a, ['save', 'delete', 'bulk'], true) && !canWriteCatalog($m, $AUTH_USER)) {
     fail('No tiene permisos suficientes para modificar registros en ' . $M['t'] . '.', 403);
 }
+if (in_array($a, ['save', 'delete', 'bulk'], true) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Allow: POST');
+    fail('Método no permitido.', 405);
+}
 
 try {
     if ($a === 'get') {

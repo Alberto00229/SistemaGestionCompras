@@ -93,14 +93,14 @@ if (!$isCustom) {
 <?php if ($isCustom): ?>
   <?php require $m . '_view.php'; ?>
 <?php else: ?>
-  <div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1><?= e($M['t']) ?></h1>
-    <div class="no-print"><button type="button" class="btn btn-outline-navy" onclick="openHelpModal()"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
+    <div class="no-print d-flex flex-wrap gap-2"><button type="button" class="btn btn-outline-navy" onclick="openHelpModal()"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
          <button type="button" class="btn btn-outline-navy" onclick="openSettingsModal()"><i class="bi bi-gear-fill"></i> Ajustes</button></div>
   </div>
 
   <div class="panel mb-3">
-    <form class="d-flex gap-2 align-items-center" method="get">
+    <form class="d-flex flex-wrap gap-2 align-items-center" method="get">
       <input type="hidden" name="m" value="<?= e($m) ?>">
       <input class="form-control search" name="q" placeholder="Buscar" value="<?= e($q) ?>">
       <button class="btn btn-outline-navy">Buscar</button>

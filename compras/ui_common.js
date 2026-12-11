@@ -209,6 +209,10 @@ async function openUsrForm(id = 0) {
   usrForm.querySelectorAll('option[data-inactive="1"]').forEach(o => o.remove());
   usrForm.reset();
   document.getElementById('usrErr').textContent = '';
+  const verifyNotice = document.getElementById('usrEmailVerifyNotice');
+  if (verifyNotice) verifyNotice.classList.add('d-none');
+  const activeOpt = usrForm.estado ? usrForm.estado.querySelector('option[value="1"]') : null;
+  if (activeOpt) activeOpt.disabled = false;
   usrForm.id.value = id || '';
   const isNew = !id;
   document.getElementById('usrModalTitle').textContent = isNew ? 'Nuevo usuario' : 'Editar usuario';
@@ -228,6 +232,11 @@ async function openUsrForm(id = 0) {
     usrForm.rol.value = d.rol ?? 'Consulta';
     usrForm.estado.value = String(d.estado ?? '1');
     usrForm.debe_cambiar_password.checked = Number(d.debe_cambiar_password) === 1;
+    if (Number(d.email_verificado) === 0) {
+      if (verifyNotice) verifyNotice.classList.remove('d-none');
+      if (activeOpt) activeOpt.disabled = true;
+      usrForm.estado.value = '0';
+    }
     if (d.empleado_id) {
       const sval = String(d.empleado_id);
       if (![...usrForm.empleado_id.options].some(o => o.value === sval)) {

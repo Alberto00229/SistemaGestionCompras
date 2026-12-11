@@ -5,6 +5,7 @@ if (!isset($AUTH_USER) || strcasecmp((string)realpath($_SERVER['SCRIPT_FILENAME'
 }
 $desde = validDateOrEmpty($_GET['desde'] ?? '');
 $hasta = validDateOrEmpty($_GET['hasta'] ?? '');
+$dateRangeError = ($desde !== '' && $hasta !== '' && $desde > $hasta);
 $stockMin = getStockMin();
 
 $rep = queryReportes($db, $desde, $hasta, $stockMin);
@@ -48,6 +49,13 @@ $csvLink = fn($tipo) => 'export_csv.php?' . http_build_query(array_merge(['tipo'
       </div>
     </form>
   </div>
+
+  <?php if ($dateRangeError): ?>
+    <div class="alert alert-warning small py-2 mb-3 no-print" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-1"></i>
+      El rango de fechas no es válido: la fecha <strong>Desde</strong> no puede ser posterior a la fecha <strong>Hasta</strong>.
+    </div>
+  <?php endif; ?>
 
   <div class="row g-3 mb-3">
     <div class="col-md-3">

@@ -87,7 +87,7 @@ try {
         $id = (int)($_POST['id'] ?? 0);
         $username = trim((string)($_POST['username'] ?? ''));
         $nombre = trim((string)($_POST['nombre'] ?? ''));
-        $email = trim((string)($_POST['email'] ?? ''));
+        $email = strtolower(trim((string)($_POST['email'] ?? '')));
         $rol = trim((string)($_POST['rol'] ?? ''));
         $empRaw = trim((string)($_POST['empleado_id'] ?? ''));
         $empId = $empRaw === '' ? null : (int)$empRaw;
@@ -134,6 +134,10 @@ try {
             if ($id === (int)$AUTH_USER['id'] && $rol !== $current['rol']) {
                 $db->rollBack();
                 failUsr('No puede modificar su propio rol.');
+            }
+            if ((int)$current['email_verificado'] === 0 && $estado === 1) {
+                $db->rollBack();
+                failUsr('No se puede activar esta cuenta mientras el correo electrónico esté pendiente de verificación. El usuario debe verificar su correo mediante el enlace enviado o solicitar un reenvío.');
             }
 
             $wasActiveAdmin = ($current['rol'] === 'Administrador' && (int)$current['estado'] === 1);

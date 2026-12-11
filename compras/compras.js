@@ -126,10 +126,12 @@ async function viewSol(id) {
       <div class="col-md-6"><strong>Departamento:</strong> ${escHtml(d.departamento_txt)}</div>
       <div class="col-12"><strong>Observaciones:</strong> ${escHtml(d.observaciones || '—')}</div>
     </div>
-    <table class="table table-sm table-bordered items-table mb-0">
-      <thead class="table-light"><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th class="text-end">Cantidad</th><th class="text-end">Stock actual</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered items-table mb-0">
+        <thead class="table-light"><tr><th>Código</th><th>Artículo</th><th>Unidad</th><th class="text-end">Cantidad</th><th class="text-end">Stock actual</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
   `;
   solDetailModal.show();
 }
@@ -397,16 +399,18 @@ async function viewOc(id) {
       <div class="col-md-6"><strong>Proveedor:</strong> ${escHtml(d.proveedor_txt)} (RNC: ${escHtml(d.proveedor_rnc)})</div>
       <div class="col-md-6"><strong>Observaciones:</strong> ${escHtml(d.observaciones || '—')}</div>
     </div>
-    <table class="table table-sm table-bordered items-table mb-3">
-      <thead class="table-light"><tr>
-        <th>Código</th><th>Artículo</th><th>Unidad</th><th class="text-end">Ordenado</th><th class="text-end">Recibido</th><th class="text-end">Pendiente</th><th class="text-end">Costo unit.</th><th class="text-end">Subtotal</th>
-      </tr></thead>
-      <tbody>${itemRows}</tbody>
-      <tfoot>
-        <tr><th colspan="7" class="text-end">Subtotal</th><th class="text-end">${fmtMoney(d.subtotal)}</th></tr>
-        <tr><th colspan="7" class="text-end">Total</th><th class="text-end">${fmtMoney(d.total)}</th></tr>
-      </tfoot>
-    </table>
+    <div class="table-responsive mb-3">
+      <table class="table table-sm table-bordered items-table mb-0">
+        <thead class="table-light"><tr>
+          <th>Código</th><th>Artículo</th><th>Unidad</th><th class="text-end">Ordenado</th><th class="text-end">Recibido</th><th class="text-end">Pendiente</th><th class="text-end">Costo unit.</th><th class="text-end">Subtotal</th>
+        </tr></thead>
+        <tbody>${itemRows}</tbody>
+        <tfoot>
+          <tr><th colspan="7" class="text-end">Subtotal</th><th class="text-end">${fmtMoney(d.subtotal)}</th></tr>
+          <tr><th colspan="7" class="text-end">Total</th><th class="text-end">${fmtMoney(d.total)}</th></tr>
+        </tfoot>
+      </table>
+    </div>
     <h6 class="fw-bold mb-2">Historial de recepciones</h6>
     ${recHtml}
   `;

@@ -36,6 +36,24 @@ $filename = 'reporte_' . $tipo . '_' . date('Y-m-d') . '.csv';
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="' . $filename . '"');
 
+function csvSafeCell($val) {
+    if ($val === null || is_int($val) || is_float($val)) {
+        return $val;
+    }
+    $s = (string)$val;
+    if ($s === '' || is_numeric($s)) {
+        return $s;
+    }
+    if (preg_match('/^[\s]*[=+\-@\t\r]/', $s)) {
+        return "'" . $s;
+    }
+    return $s;
+}
+
+function csvPutSafe($out, array $row): void {
+    fputcsv($out, array_map('csvSafeCell', $row));
+}
+
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF");
 
@@ -44,22 +62,22 @@ if (in_array($tipo, ['proveedores', 'departamentos', 'estados', 'stock_bajo'], t
     if ($tipo === 'proveedores') {
         fputcsv($out, ['ID', 'RNC', 'Proveedor', 'Órdenes', 'Unidades ordenadas', 'Unidades recibidas', 'Monto total (RD$)']);
         foreach ($rep['proveedores'] as $r) {
-            fputcsv($out, [$r['id'], $r['rnc'], $r['nombre'], $r['ordenes'], $r['unidades_ordenadas'], $r['unidades_recibidas'], number_format((float)$r['monto_total'], 2, '.', '')]);
+            csvPutSafe($out, [$r['id'], $r['rnc'], $r['nombre'], $r['ordenes'], $r['unidades_ordenadas'], $r['unidades_recibidas'], number_format((float)$r['monto_total'], 2, '.', '')]);
         }
     } elseif ($tipo === 'departamentos') {
         fputcsv($out, ['ID', 'Departamento', 'Total solicitudes', 'Pendientes', 'Aprobadas', 'Rechazadas', 'Unidades solicitadas']);
         foreach ($rep['departamentos'] as $r) {
-            fputcsv($out, [$r['id'], $r['nombre'], $r['total_solicitudes'], $r['pendientes'], $r['aprobadas'], $r['rechazadas'], $r['unidades_solicitadas']]);
+            csvPutSafe($out, [$r['id'], $r['nombre'], $r['total_solicitudes'], $r['pendientes'], $r['aprobadas'], $r['rechazadas'], $r['unidades_solicitadas']]);
         }
     } elseif ($tipo === 'estados') {
         fputcsv($out, ['Estado', 'Cantidad de órdenes', 'Monto total (RD$)']);
         foreach ($rep['estados'] as $r) {
-            fputcsv($out, [$r['estado'], $r['cantidad'], number_format((float)$r['monto_total'], 2, '.', '')]);
+            csvPutSafe($out, [$r['estado'], $r['cantidad'], number_format((float)$r['monto_total'], 2, '.', '')]);
         }
     } else {
         fputcsv($out, ['ID', 'Código', 'Artículo', 'Marca', 'Unidad', 'Existencia']);
         foreach ($rep['stock_bajo'] as $r) {
-            fputcsv($out, [$r['id'], $r['codigo'], $r['nombre'], $r['marca'], $r['unidad'], $r['existencia']]);
+            csvPutSafe($out, [$r['id'], $r['codigo'], $r['nombre'], $r['marca'], $r['unidad'], $r['existencia']]);
         }
     }
 } else {
@@ -79,22 +97,22 @@ if (in_array($tipo, ['proveedores', 'departamentos', 'estados', 'stock_bajo'], t
     if ($subTipo === 'solicitudes') {
         fputcsv($out, ['ID', 'Número', 'Fecha', 'Empleado', 'Departamento', 'Artículos', 'Unidades', 'Estado', 'Observaciones']);
         foreach ($res['rows'] as $r) {
-            fputcsv($out, [$r['id'], $r['numero'], $r['fecha'], $r['empleado_txt'], $r['departamento_txt'], $r['total_items'], $r['total_unidades'], $r['estado'], $r['observaciones']]);
+            csvPutSafe($out, [$r['id'], $r['numero'], $r['fecha'], $r['empleado_txt'], $r['departamento_txt'], $r['total_items'], $r['total_unidades'], $r['estado'], $r['observaciones']]);
         }
     } elseif ($subTipo === 'ordenes') {
         fputcsv($out, ['ID', 'Número', 'Fecha', 'Proveedor', 'Origen', 'Unidades recibidas', 'Unidades ordenadas', 'Total (RD$)', 'Estado', 'Observaciones']);
         foreach ($res['rows'] as $r) {
-            fputcsv($out, [$r['id'], $r['numero'], $r['fecha'], $r['proveedor_txt'], $r['origen_txt'], $r['unidades_recibidas'], $r['total_unidades'], number_format((float)$r['total'], 2, '.', ''), $r['estado'], $r['observaciones']]);
+            csvPutSafe($out, [$r['id'], $r['numero'], $r['fecha'], $r['proveedor_txt'], $r['origen_txt'], $r['unidades_recibidas'], $r['total_unidades'], number_format((float)$r['total'], 2, '.', ''), $r['estado'], $r['observaciones']]);
         }
     } elseif ($subTipo === 'recepciones') {
         fputcsv($out, ['Recepción ID', 'Fecha/Hora', 'Orden', 'Estado orden', 'Proveedor', 'Código artículo', 'Artículo', 'Unidad', 'Cantidad recibida', 'Observaciones']);
         foreach ($res['rows'] as $r) {
-            fputcsv($out, [$r['recepcion_id'], $r['fecha'], $r['orden_numero'], $r['orden_estado'], $r['proveedor_txt'], $r['articulo_codigo'], $r['articulo_nombre'], $r['unidad'], $r['cantidad_recibida'], $r['observaciones']]);
+            csvPutSafe($out, [$r['recepcion_id'], $r['fecha'], $r['orden_numero'], $r['orden_estado'], $r['proveedor_txt'], $r['articulo_codigo'], $r['articulo_nombre'], $r['unidad'], $r['cantidad_recibida'], $r['observaciones']]);
         }
     } else {
         fputcsv($out, ['ID', 'Código', 'Artículo', 'Marca', 'Unidad', 'Existencia', 'Solicitado (Aprob.)', 'Ordenado', 'Recibido', 'Estado']);
         foreach ($res['rows'] as $r) {
-            fputcsv($out, [$r['id'], $r['codigo'], $r['nombre'], $r['marca'], $r['unidad'], $r['existencia'], $r['total_solicitado'], $r['total_ordenado'], $r['total_recibido'], $r['estado'] ? 'Activo' : 'Inactivo']);
+            csvPutSafe($out, [$r['id'], $r['codigo'], $r['nombre'], $r['marca'], $r['unidad'], $r['existencia'], $r['total_solicitado'], $r['total_ordenado'], $r['total_recibido'], $r['estado'] ? 'Activo' : 'Inactivo']);
         }
     }
 }

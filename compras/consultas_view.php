@@ -9,6 +9,7 @@ if (!in_array($tipo, ['solicitudes', 'ordenes', 'recepciones', 'inventario'], tr
 }
 $desde = validDateOrEmpty($_GET['desde'] ?? '');
 $hasta = validDateOrEmpty($_GET['hasta'] ?? '');
+$dateRangeError = ($desde !== '' && $hasta !== '' && $desde > $hasta);
 $depId = max(0, (int)($_GET['departamento_id'] ?? 0));
 $empId = max(0, (int)($_GET['empleado_id'] ?? 0));
 $provId = max(0, (int)($_GET['proveedor_id'] ?? 0));
@@ -160,6 +161,13 @@ $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
       </div>
     </form>
   </div>
+
+  <?php if ($dateRangeError): ?>
+    <div class="alert alert-warning small py-2 mb-3" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-1"></i>
+      El rango de fechas no es válido: la fecha <strong>Desde</strong> no puede ser posterior a la fecha <strong>Hasta</strong>.
+    </div>
+  <?php endif; ?>
 
   <div class="panel table-responsive">
     <?php if ($tipo === 'solicitudes'): ?>

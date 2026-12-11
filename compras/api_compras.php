@@ -22,6 +22,10 @@ if (in_array($a, ['get', 'aprobadas'], true) && !can('compras.read', $AUTH_USER)
 if (in_array($a, ['save', 'set_estado', 'delete', 'receive'], true) && !can('compras.write', $AUTH_USER)) {
     fail('No tiene permisos suficientes para modificar solicitudes u órdenes de compra.', 403);
 }
+if (in_array($a, ['save', 'set_estado', 'delete', 'receive'], true) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Allow: POST');
+    fail('Método no permitido.', 405);
+}
 
 function parseDate($val, $label = 'Fecha') {
     $v = trim((string)$val);

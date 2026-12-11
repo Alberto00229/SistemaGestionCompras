@@ -20,6 +20,8 @@ $mailCfg = [
     'from_name'       => 'Sistema de Gestión de Compras',
     'app_url'         => 'http://localhost:8000',
 ];
+$appDebug = false;
+$appTimezone = 'America/Santo_Domingo';
 $localCfgFile = __DIR__ . '/config.local.php';
 if (is_file($localCfgFile)) {
     $customCfg = require $localCfgFile;
@@ -27,9 +29,21 @@ if (is_file($localCfgFile)) {
         if (isset($customCfg['mail']) && is_array($customCfg['mail'])) {
             $mailCfg = array_merge($mailCfg, $customCfg['mail']);
         }
-        unset($customCfg['mail']);
+        $appDebug = !empty($customCfg['debug']);
+        if (!empty($customCfg['timezone'])) {
+            $appTimezone = trim((string)$customCfg['timezone']);
+        }
+        unset($customCfg['mail'], $customCfg['debug'], $customCfg['timezone']);
         $dbCfg = array_merge($dbCfg, $customCfg);
     }
+}
+
+error_reporting(E_ALL);
+ini_set('log_errors', '1');
+ini_set('display_errors', $appDebug ? '1' : '0');
+ini_set('display_startup_errors', $appDebug ? '1' : '0');
+if (!@date_default_timezone_set($appTimezone !== '' ? $appTimezone : 'America/Santo_Domingo')) {
+    date_default_timezone_set('America/Santo_Domingo');
 }
 
 function isMailConfigured(array $mailCfg): bool {

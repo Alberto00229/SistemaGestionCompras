@@ -13,7 +13,9 @@ if (!preg_match('/^[a-f0-9]{64}$/i', $token)) {
     $db->beginTransaction();
     try {
         $st = $db->prepare('
-            SELECT ev.id, ev.usuario_id, ev.expira_en, ev.usado_en, u.email_verificado
+            SELECT ev.id, ev.usuario_id, ev.expira_en, ev.usado_en,
+                   (ev.expira_en < NOW()) AS esta_expirado,
+                   u.email_verificado
             FROM email_verificaciones ev
             JOIN usuarios u ON u.id = ev.usuario_id
             WHERE ev.token_hash = ?
@@ -30,7 +32,7 @@ if (!preg_match('/^[a-f0-9]{64}$/i', $token)) {
             $db->rollBack();
             http_response_code(400);
             $msg = 'Este enlace de verificación ya fue utilizado anteriormente.';
-        } elseif (strtotime((string)$row['expira_en']) < time()) {
+        } elseif ((int)$row['esta_expirado'] === 1) {
             $db->rollBack();
             http_response_code(400);
             $msg = 'El enlace de verificación ha expirado (validez máxima: 24 horas). Solicite un nuevo enlace.';

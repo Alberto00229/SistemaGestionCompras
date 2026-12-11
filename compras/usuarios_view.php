@@ -166,6 +166,10 @@ $rolPill = [
         </select>
       </div>
     </div>
+    <div id="usrEmailVerifyNotice" class="alert alert-warning small py-2 d-none mb-3">
+      <i class="bi bi-envelope-exclamation me-1"></i>
+      Este usuario aún no ha verificado su correo electrónico. La cuenta permanecerá inactiva hasta que complete la verificación mediante su enlace (o solicite un reenvío).
+    </div>
     <div class="mb-3">
       <label class="form-label fw-semibold">Empleado vinculado (opcional)</label>
       <select name="empleado_id" class="form-select">
