@@ -62,44 +62,104 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 <link href="style.css" rel="stylesheet">
+<script src="login_ui.js" defer></script>
 </head>
-<body class="auth-page">
-<div class="auth-card panel">
-  <div class="text-center mb-4">
-    <div class="auth-icon mb-2"><i class="bi bi-bag-check-fill"></i></div>
-    <h1 class="h4 fw-bold mb-1">Sistema de Gestión de Compras</h1>
-    <p class="text-muted small mb-0">Inicie sesión para continuar</p>
-  </div>
-
-  <?php if ($totalUsers === 0): ?>
-    <div class="alert alert-warning small">
-      <strong>Configuración inicial requerida:</strong> Aún no existe un administrador en el sistema.
-      Ejecute desde la terminal del servidor:<br>
-      <code>php compras/setup_admin.php</code>
+<body class="login-body">
+<main class="login-shell">
+  <section class="login-visual" aria-label="Información del sistema">
+    <div class="login-brand-row">
+      <div class="login-brand-badge" aria-hidden="true"><i class="bi bi-bag-check-fill"></i></div>
+      <div>
+        <span class="login-brand-kicker">Plataforma Corporativa</span>
+        <div class="login-brand-name">Sistema de Gestión de Compras</div>
+      </div>
     </div>
-  <?php endif; ?>
 
-  <?php if ($error !== ''): ?>
-    <div class="alert alert-danger small py-2"><?= e($error) ?></div>
-  <?php endif; ?>
-
-  <form method="post" autocomplete="off">
-    <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
-    <div class="mb-3">
-      <label class="form-label fw-semibold" for="loginUser">Usuario</label>
-      <input id="loginUser" name="username" type="text" class="form-control" value="<?= e($usernameVal) ?>" required autofocus>
+    <div class="login-visual-copy">
+      <h2>Control integral de adquisiciones, proveedores e inventario</h2>
+      <p>Centraliza solicitudes departamentales, aprobaciones, órdenes de compra y recepciones verificadas desde un único panel.</p>
     </div>
-    <div class="mb-3">
-      <label class="form-label fw-semibold" for="loginPass">Contraseña</label>
-      <input id="loginPass" name="password" type="password" class="form-control" required>
-    </div>
-    <button class="btn btn-navy w-100 py-2">Entrar</button>
-  </form>
 
-  <div class="text-center mt-3 pt-3 border-top small">
-    <div class="mb-1"><a href="registro.php" class="text-decoration-none fw-semibold">¿No tienes cuenta? Regístrate aquí</a></div>
-    <div><a href="reenviar_verificacion.php" class="text-decoration-none text-muted">¿No recibiste el correo de verificación? Reenviar</a></div>
-  </div>
-</div>
+    <div class="login-visual-grid">
+      <div class="login-hero-frame">
+        <img src="assets/img/login-hero-procurement.jpg" alt="Ilustración corporativa de órdenes de compra, inventario y red de proveedores" width="960" height="720" loading="eager">
+      </div>
+      <div class="login-supply-strip">
+        <div class="login-supply-thumb">
+          <img src="assets/img/login-supply-card.jpg" alt="Ilustración de logística de almacén y recepción de mercancía" width="640" height="360" loading="eager">
+        </div>
+        <div>
+          <div class="login-supply-meta-title">Trazabilidad completa</div>
+          <div class="login-supply-meta-sub">Desde la solicitud interna hasta la recepción en almacén.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="login-pillars" aria-label="Capacidades principales">
+      <span class="login-pillar"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Solicitudes y aprobación</span>
+      <span class="login-pillar"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Órdenes y proveedores</span>
+      <span class="login-pillar"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Inventario actualizado</span>
+    </div>
+  </section>
+
+  <section class="login-form-panel" aria-label="Formulario de acceso">
+    <div class="login-form-header">
+      <span class="login-eyebrow"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i> Acceso seguro</span>
+      <h1>Iniciar sesión</h1>
+      <p>Ingrese sus credenciales corporativas para acceder al sistema.</p>
+    </div>
+
+    <?php if ($totalUsers === 0): ?>
+      <div class="login-alert login-alert-warning" role="status">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <div>
+          <strong>Configuración inicial requerida:</strong> Aún no existe un administrador en el sistema.
+          Ejecute desde la terminal del servidor:<br>
+          <code>php compras/setup_admin.php</code>
+        </div>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($error !== ''): ?>
+      <div class="login-alert login-alert-danger" role="alert">
+        <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+        <div><?= e($error) ?></div>
+      </div>
+    <?php endif; ?>
+
+    <form id="loginForm" method="post" autocomplete="off">
+      <input type="hidden" name="_csrf" value="<?= e(csrfToken()) ?>">
+
+      <div class="login-field-group">
+        <label class="login-field-label" for="loginUser">Usuario</label>
+        <div class="login-field">
+          <span class="login-field-icon" aria-hidden="true"><i class="bi bi-person"></i></span>
+          <input id="loginUser" name="username" type="text" class="form-control" placeholder="Nombre de usuario" value="<?= e($usernameVal) ?>" required autofocus>
+        </div>
+      </div>
+
+      <div class="login-field-group">
+        <label class="login-field-label" for="loginPass">Contraseña</label>
+        <div class="login-field">
+          <span class="login-field-icon" aria-hidden="true"><i class="bi bi-lock"></i></span>
+          <input id="loginPass" name="password" type="password" class="form-control" placeholder="Ingrese su contraseña" required>
+          <button id="toggleLoginPass" type="button" class="login-pass-toggle" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar u ocultar contraseña">
+            <i id="toggleLoginPassIcon" class="bi bi-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <button id="loginSubmitBtn" type="submit" class="btn login-submit-btn">
+        <span>Entrar al sistema</span>
+        <i class="bi bi-arrow-right-short fs-5" aria-hidden="true"></i>
+      </button>
+    </form>
+
+    <div class="login-form-footer">
+      <div><a href="registro.php" class="login-link-primary">¿No tienes cuenta? Regístrate aquí</a></div>
+      <div><a href="reenviar_verificacion.php" class="login-link-muted">¿No recibiste el correo de verificación? Reenviar</a></div>
+    </div>
+  </section>
+</main>
 </body>
 </html>
