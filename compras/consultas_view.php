@@ -1,4 +1,8 @@
 <?php
+if (!isset($AUTH_USER) || strcasecmp((string)realpath($_SERVER['SCRIPT_FILENAME'] ?? ''), (string)realpath(__FILE__)) === 0) {
+    http_response_code(403);
+    exit('Acceso directo no permitido.');
+}
 $tipo = $_GET['tipo'] ?? 'solicitudes';
 if (!in_array($tipo, ['solicitudes', 'ordenes', 'recepciones', 'inventario'], true)) {
     $tipo = 'solicitudes';

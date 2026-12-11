@@ -1,9 +1,46 @@
 <?php
-// Ajusta estas credenciales (XAMPP por defecto: root sin contraseña)
-$db = new PDO('mysql:host=localhost;dbname=compras;charset=utf8mb4', 'root', '', [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-]);
+if (PHP_SAPI !== 'cli' && strcasecmp((string)realpath($_SERVER['SCRIPT_FILENAME'] ?? ''), (string)realpath(__FILE__)) === 0) {
+    http_response_code(403);
+    exit('Acceso directo no permitido.');
+}
+$dbCfg = [
+    'host' => 'localhost',
+    'port' => 3306,
+    'dbname' => 'compras',
+    'user' => 'root',
+    'pass' => '',
+];
+$localCfgFile = __DIR__ . '/config.local.php';
+if (is_file($localCfgFile)) {
+    $customCfg = require $localCfgFile;
+    if (is_array($customCfg)) {
+        $dbCfg = array_merge($dbCfg, $customCfg);
+    }
+}
+
+try {
+    $dsn = sprintf(
+        'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+        $dbCfg['host'],
+        (int)$dbCfg['port'],
+        $dbCfg['dbname']
+    );
+    $db = new PDO($dsn, $dbCfg['user'], $dbCfg['pass'], [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+} catch (PDOException $e) {
+    $isApi = str_contains($_SERVER['SCRIPT_NAME'] ?? '', 'api');
+    if ($isApi) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'msg' => 'Error de conexión con la base de datos.']);
+    } else {
+        http_response_code(500);
+        echo '<!doctype html><html lang="es"><meta charset="utf-8"><body style="font-family:sans-serif;padding:2rem;"><h2>Error de conexión</h2><p>No se pudo conectar con la base de datos. Verifique que MySQL esté iniciado y revise la configuración.</p></body></html>';
+    }
+    exit;
+}
 
 function e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
@@ -34,6 +71,7 @@ $SIDE = [
   ['ordenes', 'bi-file-earmark-text-fill', 'Órdenes de compra', 1],
   ['consultas', 'bi-search', 'Consultas', 1],
   ['reportes', 'bi-bar-chart-fill', 'Reportes', 1],
+  ['usuarios', 'bi-shield-lock-fill', 'Usuarios', 1],
 ];
 
 function getPerPage(): int {
@@ -354,3 +392,5 @@ function queryReportes(PDO $db, string $desde, string $hasta, int $stockMin): ar
         'stock_bajo' => $stLow->fetchAll(),
     ];
 }
+
+require_once __DIR__ . '/auth.php';

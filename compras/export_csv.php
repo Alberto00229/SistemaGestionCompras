@@ -1,6 +1,14 @@
 <?php
 require 'config.php';
 
+$AUTH_USER = requireAuth($db);
+if (!can('reportes.read', $AUTH_USER) && !can('consultas.read', $AUTH_USER)) {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'No tiene permisos para exportar reportes.';
+    exit;
+}
+
 $tipo = $_GET['tipo'] ?? '';
 $allowed = [
     'proveedores',

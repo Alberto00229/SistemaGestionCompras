@@ -66,7 +66,42 @@ const HELP_CONTENT = {
       'Use Imprimir / PDF para generar una vista limpia sin barras de navegación ni botones.',
     ],
   },
+  usuarios: {
+    title: 'Ayuda — Gestión de usuarios',
+    items: [
+      'Solo los usuarios con rol Administrador pueden crear, editar o eliminar cuentas.',
+      'Roles disponibles: Administrador (acceso total), Compras (artículos, proveedores, solicitudes, órdenes y recepciones) y Consulta (solo lectura y exportación).',
+      'El sistema impide eliminar, desactivar o degradar al último Administrador activo.',
+    ],
+  },
 };
+
+function getCsrfToken() {
+  const m = document.querySelector('meta[name="csrf-token"]');
+  return m ? m.content : '';
+}
+
+async function apiGetJson(url) {
+  const res = await fetch(url);
+  if (res.status === 401) {
+    location.href = 'login.php';
+    return { ok: false, msg: 'Sesión expirada.' };
+  }
+  return await res.json();
+}
+
+async function apiPost(url, formData) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': getCsrfToken() },
+    body: formData,
+  });
+  if (res.status === 401) {
+    location.href = 'login.php';
+    return { ok: false, msg: 'Sesión expirada.' };
+  }
+  return await res.json();
+}
 
 const helpModalEl = document.getElementById('helpModal');
 const helpModal = helpModalEl ? new bootstrap.Modal(helpModalEl) : null;
@@ -134,4 +169,101 @@ if (settingsForm) {
     const stockMin = Math.max(0, parseInt(settingsForm.stock_min.value, 10) || 0);
     applySettingsAndReload(perPage, stockMin);
   });
+}
+
+// ======================= CAMBIO DE CONTRASEÑA PROPIA =======================
+const ownPwdModalEl = document.getElementById('ownPwdModal');
+const ownPwdModal = ownPwdModalEl ? new bootstrap.Modal(ownPwdModalEl) : null;
+const ownPwdForm = document.getElementById('ownPwdForm');
+
+function openOwnPwdModal() {
+  if (!ownPwdForm || !ownPwdModal) return;
+  ownPwdForm.reset();
+  document.getElementById('ownPwdErr').textContent = '';
+  ownPwdModal.show();
+}
+
+if (ownPwdForm) {
+  ownPwdForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const errEl = document.getElementById('ownPwdErr');
+    errEl.textContent = '';
+    const r = await apiPost('api_usuarios.php?a=change_own_password', new FormData(ownPwdForm));
+    if (r.ok) {
+      ownPwdModal.hide();
+      alert('Contraseña actualizada correctamente.');
+      location.reload();
+    } else {
+      errEl.textContent = r.msg || 'No se pudo actualizar la contraseña.';
+    }
+  });
+}
+
+// ======================= GESTIÓN DE USUARIOS =======================
+const usrModalEl = document.getElementById('usrModal');
+const usrModal = usrModalEl ? new bootstrap.Modal(usrModalEl) : null;
+const usrForm = document.getElementById('usrForm');
+
+async function openUsrForm(id = 0) {
+  if (!usrForm || !usrModal) return;
+  usrForm.querySelectorAll('option[data-inactive="1"]').forEach(o => o.remove());
+  usrForm.reset();
+  document.getElementById('usrErr').textContent = '';
+  usrForm.id.value = id || '';
+  const isNew = !id;
+  document.getElementById('usrModalTitle').textContent = isNew ? 'Nuevo usuario' : 'Editar usuario';
+  usrForm.password.required = isNew;
+  document.getElementById('usrPwdLabel').textContent = isNew ? 'Contraseña' : 'Nueva contraseña (opcional)';
+  document.getElementById('usrPwdHelp').textContent = isNew
+    ? 'Mínimo 8 caracteres, incluyendo letra y número.'
+    : 'Déjelo vacío para conservar la contraseña actual.';
+
+  if (id) {
+    const r = await apiGetJson('api_usuarios.php?a=get&id=' + id);
+    if (!r.ok) { alert(r.msg || 'No se pudo cargar el usuario.'); return; }
+    const d = r.data;
+    usrForm.username.value = d.username ?? '';
+    usrForm.nombre.value = d.nombre ?? '';
+    usrForm.email.value = d.email ?? '';
+    usrForm.rol.value = d.rol ?? 'Consulta';
+    usrForm.estado.value = String(d.estado ?? '1');
+    usrForm.debe_cambiar_password.checked = Number(d.debe_cambiar_password) === 1;
+    if (d.empleado_id) {
+      const sval = String(d.empleado_id);
+      if (![...usrForm.empleado_id.options].some(o => o.value === sval)) {
+        const opt = document.createElement('option');
+        opt.value = sval;
+        opt.textContent = (d.empleado_txt || ('Empleado #' + sval)) + ' (Inactivo)';
+        opt.dataset.inactive = '1';
+        usrForm.empleado_id.appendChild(opt);
+      }
+      usrForm.empleado_id.value = sval;
+    } else {
+      usrForm.empleado_id.value = '';
+    }
+  }
+  usrModal.show();
+}
+
+if (usrForm) {
+  usrForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const errEl = document.getElementById('usrErr');
+    errEl.textContent = '';
+    const r = await apiPost('api_usuarios.php?a=save', new FormData(usrForm));
+    if (r.ok) location.reload();
+    else errEl.textContent = r.msg || 'No se pudo guardar el usuario.';
+  });
+}
+
+async function delUsr(id) {
+  if (!confirm('¿Eliminar este usuario del sistema?')) return;
+  const fd = new FormData();
+  fd.append('id', id);
+  const r = await apiPost('api_usuarios.php?a=delete', fd);
+  r.ok ? location.reload() : alert(r.msg || 'No se pudo eliminar el usuario.');
+}
+
+if (typeof MOD !== 'undefined' && MOD === 'usuarios') {
+  window.openForm = () => openUsrForm();
 }

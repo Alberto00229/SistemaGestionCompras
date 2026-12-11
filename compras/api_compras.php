@@ -2,12 +2,25 @@
 require 'config.php';
 header('Content-Type: application/json; charset=utf-8');
 
+$AUTH_USER = requireAuthApi($db);
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    requireCsrf(true);
+}
+
 $m = $_GET['m'] ?? '';
 $a = $_GET['a'] ?? '';
 
-function fail($msg) {
+function fail($msg, int $code = 200) {
+    if ($code !== 200) http_response_code($code);
     echo json_encode(['ok' => false, 'msg' => $msg]);
     exit;
+}
+
+if (in_array($a, ['get', 'aprobadas'], true) && !can('compras.read', $AUTH_USER)) {
+    fail('No tiene permisos para consultar operaciones de compra.', 403);
+}
+if (in_array($a, ['save', 'set_estado', 'delete', 'receive'], true) && !can('compras.write', $AUTH_USER)) {
+    fail('No tiene permisos suficientes para modificar solicitudes u órdenes de compra.', 403);
 }
 
 function parseDate($val, $label = 'Fecha') {

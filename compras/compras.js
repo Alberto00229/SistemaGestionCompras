@@ -62,7 +62,7 @@ async function openSolForm(id = 0) {
   document.getElementById('solModalTitle').textContent = id ? 'Editar solicitud' : 'Nueva solicitud de artículos';
 
   if (id) {
-    const r = await (await fetch(apiCompras('solicitudes', 'get', '&id=' + id))).json();
+    const r = await apiGetJson(apiCompras('solicitudes', 'get', '&id=' + id));
     if (!r.ok) { alert(r.msg); return; }
     const d = r.data;
     solForm.fecha.value = d.fecha || todayISO();
@@ -98,13 +98,13 @@ if (solForm) {
 
     const fd = new FormData(solForm);
     fd.append('items', JSON.stringify(items));
-    const r = await (await fetch(apiCompras('solicitudes', 'save'), { method: 'POST', body: fd })).json();
+    const r = await apiPost(apiCompras('solicitudes', 'save'), fd);
     if (r.ok) location.reload(); else errEl.textContent = r.msg;
   });
 }
 
 async function viewSol(id) {
-  const r = await (await fetch(apiCompras('solicitudes', 'get', '&id=' + id))).json();
+  const r = await apiGetJson(apiCompras('solicitudes', 'get', '&id=' + id));
   if (!r.ok) { alert(r.msg); return; }
   const d = r.data;
   document.getElementById('solDetailTitle').textContent = `Solicitud ${d.numero} — ${d.estado}`;
@@ -140,7 +140,7 @@ async function changeSolEstado(id, estado) {
   const fd = new FormData();
   fd.append('id', id);
   fd.append('estado', estado);
-  const r = await (await fetch(apiCompras('solicitudes', 'set_estado'), { method: 'POST', body: fd })).json();
+  const r = await apiPost(apiCompras('solicitudes', 'set_estado'), fd);
   r.ok ? location.reload() : alert(r.msg);
 }
 
@@ -148,7 +148,7 @@ async function delSol(id) {
   if (!confirm('¿Eliminar esta solicitud pendiente?')) return;
   const fd = new FormData();
   fd.append('id', id);
-  const r = await (await fetch(apiCompras('solicitudes', 'delete'), { method: 'POST', body: fd })).json();
+  const r = await apiPost(apiCompras('solicitudes', 'delete'), fd);
   r.ok ? location.reload() : alert(r.msg);
 }
 
@@ -209,7 +209,7 @@ function addOcItemRow(item = null) {
 
 async function loadSolicitudItemsIntoOc(solId) {
   if (!solId) return;
-  const r = await (await fetch(apiCompras('solicitudes', 'get', '&id=' + solId))).json();
+  const r = await apiGetJson(apiCompras('solicitudes', 'get', '&id=' + solId));
   if (!r.ok) { document.getElementById('ocErr').textContent = r.msg; return; }
   const d = r.data;
   document.getElementById('ocItemsBody').innerHTML = '';
@@ -233,7 +233,7 @@ async function openOcForm(id = 0, prefillSolId = 0) {
   document.getElementById('ocModalTitle').textContent = id ? 'Editar orden de compra' : 'Nueva orden de compra';
 
   if (id) {
-    const r = await (await fetch(apiCompras('ordenes', 'get', '&id=' + id))).json();
+    const r = await apiGetJson(apiCompras('ordenes', 'get', '&id=' + id));
     if (!r.ok) { alert(r.msg); return; }
     const d = r.data;
     ocForm.fecha.value = d.fecha || todayISO();
@@ -278,7 +278,7 @@ if (ocForm) {
 
     const fd = new FormData(ocForm);
     fd.append('items', JSON.stringify(items));
-    const r = await (await fetch(apiCompras('ordenes', 'save'), { method: 'POST', body: fd })).json();
+    const r = await apiPost(apiCompras('ordenes', 'save'), fd);
     if (r.ok) location.href = '?m=ordenes'; else errEl.textContent = r.msg;
   });
 }
@@ -290,7 +290,7 @@ async function openRecModal(ordenId) {
   const btn = document.getElementById('recSubmitBtn');
   btn.disabled = false;
 
-  const r = await (await fetch(apiCompras('ordenes', 'get', '&id=' + ordenId))).json();
+  const r = await apiGetJson(apiCompras('ordenes', 'get', '&id=' + ordenId));
   if (!r.ok) { alert(r.msg); return; }
   const d = r.data;
 
@@ -338,7 +338,7 @@ if (recForm) {
     try {
       const fd = new FormData(recForm);
       fd.append('items', JSON.stringify(items));
-      const r = await (await fetch(apiCompras('ordenes', 'receive'), { method: 'POST', body: fd })).json();
+      const r = await apiPost(apiCompras('ordenes', 'receive'), fd);
       if (r.ok) {
         location.reload();
       } else {
@@ -353,7 +353,7 @@ if (recForm) {
 }
 
 async function viewOc(id) {
-  const r = await (await fetch(apiCompras('ordenes', 'get', '&id=' + id))).json();
+  const r = await apiGetJson(apiCompras('ordenes', 'get', '&id=' + id));
   if (!r.ok) { alert(r.msg); return; }
   const d = r.data;
   document.getElementById('ocDetailTitle').textContent = `Orden ${d.numero} — ${d.estado}`;
@@ -421,7 +421,7 @@ async function changeOcEstado(id, estado) {
   const fd = new FormData();
   fd.append('id', id);
   fd.append('estado', estado);
-  const r = await (await fetch(apiCompras('ordenes', 'set_estado'), { method: 'POST', body: fd })).json();
+  const r = await apiPost(apiCompras('ordenes', 'set_estado'), fd);
   r.ok ? location.reload() : alert(r.msg);
 }
 
@@ -429,7 +429,7 @@ async function delOc(id) {
   if (!confirm('¿Eliminar esta orden de compra?')) return;
   const fd = new FormData();
   fd.append('id', id);
-  const r = await (await fetch(apiCompras('ordenes', 'delete'), { method: 'POST', body: fd })).json();
+  const r = await apiPost(apiCompras('ordenes', 'delete'), fd);
   r.ok ? location.reload() : alert(r.msg);
 }
 

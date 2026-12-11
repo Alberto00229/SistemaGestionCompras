@@ -8,7 +8,7 @@ async function openForm(id = 0) {
   form.id.value = id || '';
   document.getElementById('mtitle').textContent = (id ? 'Editar ' : 'Nuevo registro: ') + TITLE;
   if (id) {
-    const r = await (await fetch(api('get', '&id=' + id))).json();
+    const r = await apiGetJson(api('get', '&id=' + id));
     const data = r.data || {};
     for (const [k, v] of Object.entries(data)) {
       const el = form.elements[k];
@@ -28,14 +28,14 @@ async function openForm(id = 0) {
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
-  const r = await (await fetch(api('save'), { method: 'POST', body: new FormData(form) })).json();
+  const r = await apiPost(api('save'), new FormData(form));
   if (r.ok) location.reload(); else document.getElementById('err').textContent = r.msg;
 });
 
 async function del(id) {
   if (!confirm('¿Eliminar este registro?')) return;
   const fd = new FormData(); fd.append('id', id);
-  const r = await (await fetch(api('delete'), { method: 'POST', body: fd })).json();
+  const r = await apiPost(api('delete'), fd);
   r.ok ? location.reload() : alert(r.msg);
 }
 
@@ -77,7 +77,7 @@ async function runBulk(op) {
   const fd = new FormData();
   fd.append('op', op);
   fd.append('ids', JSON.stringify(ids));
-  const r = await (await fetch(api('bulk'), { method: 'POST', body: fd })).json();
+  const r = await apiPost(api('bulk'), fd);
   if (r.ok) location.reload();
   else alert(r.msg || 'No se pudo completar la acción masiva.');
 }

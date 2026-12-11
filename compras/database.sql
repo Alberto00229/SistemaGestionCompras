@@ -120,3 +120,29 @@ CREATE TABLE IF NOT EXISTS recepcion_detalles (
   FOREIGN KEY (orden_detalle_id) REFERENCES orden_detalles(id),
   FOREIGN KEY (articulo_id) REFERENCES articulos(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  nombre VARCHAR(120) NOT NULL,
+  email VARCHAR(120) NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  rol ENUM('Administrador','Compras','Consulta') NOT NULL DEFAULT 'Consulta',
+  empleado_id INT NULL,
+  debe_cambiar_password TINYINT(1) NOT NULL DEFAULT 0,
+  estado TINYINT(1) NOT NULL DEFAULT 1,
+  ultimo_acceso DATETIME NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_usuarios_rol (rol),
+  INDEX idx_usuarios_estado (estado),
+  FOREIGN KEY (empleado_id) REFERENCES empleados(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS login_intentos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  intento_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_login_user_time (username, intento_en),
+  INDEX idx_login_ip_time (ip_address, intento_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

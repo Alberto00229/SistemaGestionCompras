@@ -44,3 +44,7 @@ h1 { font-size: 1.6rem; font-weight: 700; margin: 0; }
   .content { margin: 0 !important; padding: 0 !important; }
   .panel, .kpi-card { box-shadow: none !important; border: 1px solid #ddd !important; break-inside: avoid; }
 }
+.auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: linear-gradient(135deg, var(--navy-d), #1b4aa8); }
+.auth-card { width: 100%; max-width: 420px; padding: 2rem; }
+.auth-icon { width: 52px; height: 52px; border-radius: 12px; background: var(--navy); color: #fff; font-size: 1.5rem; display: inline-flex; align-items: center; justify-content: center; }
+.topbar .user-bar .btn-outline-light { font-size: .75rem; padding: .2rem .5rem; }

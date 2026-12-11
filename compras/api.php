@@ -1,11 +1,27 @@
 <?php
 require 'config.php';
 header('Content-Type: application/json; charset=utf-8');
+$AUTH_USER = requireAuthApi($db);
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    requireCsrf(true);
+}
+
 $m = $_GET['m'] ?? '';
 if (!isset($MODULES[$m])) { echo json_encode(['ok' => false, 'msg' => 'Módulo inválido']); exit; }
 $M = $MODULES[$m]; $T = $M['table']; $F = array_keys($M['f']); $a = $_GET['a'] ?? '';
 
-function fail($msg) { echo json_encode(['ok' => false, 'msg' => $msg]); exit; }
+function fail($msg, int $code = 200) {
+    if ($code !== 200) http_response_code($code);
+    echo json_encode(['ok' => false, 'msg' => $msg]);
+    exit;
+}
+
+if ($a === 'get' && !can('catalogos.read', $AUTH_USER)) {
+    fail('No tiene permisos para consultar este módulo.', 403);
+}
+if (in_array($a, ['save', 'delete', 'bulk'], true) && !canWriteCatalog($m, $AUTH_USER)) {
+    fail('No tiene permisos suficientes para modificar registros en ' . $M['t'] . '.', 403);
+}
 
 try {
     if ($a === 'get') {

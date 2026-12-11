@@ -1,4 +1,9 @@
 <?php
+if (!isset($AUTH_USER) || strcasecmp((string)realpath($_SERVER['SCRIPT_FILENAME'] ?? ''), (string)realpath(__FILE__)) === 0) {
+    http_response_code(403);
+    exit('Acceso directo no permitido.');
+}
+$canWriteCompras = can('compras.write', $AUTH_USER);
 $q = trim($_GET['q'] ?? '');
 $estFilter = trim($_GET['estado'] ?? '');
 $validEstados = ['Pendiente', 'Aprobada', 'Rechazada'];
@@ -72,7 +77,9 @@ $solPill = [
       </select>
       <button class="btn btn-outline-navy">Buscar</button>
       <a class="btn btn-outline-navy" href="?m=solicitudes">Restablecer</a>
-      <button type="button" class="btn btn-navy ms-auto" onclick="openSolForm()">Crear nueva solicitud</button>
+      <?php if ($canWriteCompras): ?>
+        <button type="button" class="btn btn-navy ms-auto" onclick="openSolForm()">Crear nueva solicitud</button>
+      <?php endif; ?>
     </form>
   </div>
 
@@ -93,12 +100,12 @@ $solPill = [
           <td><span class="pill <?= $solPill[$s['estado']] ?? '' ?>"><?= e($s['estado']) ?></span></td>
           <td class="text-end text-nowrap">
             <button class="btn btn-sm" onclick="viewSol(<?= (int)$s['id'] ?>)" title="Ver detalle"><i class="bi bi-eye"></i></button>
-            <?php if ($s['estado'] === 'Pendiente'): ?>
+            <?php if ($canWriteCompras && $s['estado'] === 'Pendiente'): ?>
               <button class="btn btn-sm" onclick="openSolForm(<?= (int)$s['id'] ?>)" title="Editar"><i class="bi bi-pencil-square"></i></button>
               <button class="btn btn-sm text-success" onclick="changeSolEstado(<?= (int)$s['id'] ?>, 'Aprobada')" title="Aprobar"><i class="bi bi-check-circle-fill"></i></button>
               <button class="btn btn-sm text-warning" onclick="changeSolEstado(<?= (int)$s['id'] ?>, 'Rechazada')" title="Rechazar"><i class="bi bi-x-circle-fill"></i></button>
               <button class="btn btn-sm text-danger" onclick="delSol(<?= (int)$s['id'] ?>)" title="Eliminar"><i class="bi bi-trash"></i></button>
-            <?php elseif ($s['estado'] === 'Aprobada'): ?>
+            <?php elseif ($canWriteCompras && $s['estado'] === 'Aprobada'): ?>
               <a class="btn btn-sm text-primary" href="?m=ordenes&amp;from_solicitud=<?= (int)$s['id'] ?>" title="Crear orden de compra"><i class="bi bi-file-earmark-plus"></i></a>
             <?php endif; ?>
           </td>

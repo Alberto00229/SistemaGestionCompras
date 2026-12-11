@@ -1,4 +1,9 @@
 <?php
+if (!isset($AUTH_USER) || strcasecmp((string)realpath($_SERVER['SCRIPT_FILENAME'] ?? ''), (string)realpath(__FILE__)) === 0) {
+    http_response_code(403);
+    exit('Acceso directo no permitido.');
+}
+$canWriteCompras = can('compras.write', $AUTH_USER);
 $q = trim($_GET['q'] ?? '');
 $estFilter = trim($_GET['estado'] ?? '');
 $validEstados = ['Borrador', 'Pendiente', 'Parcialmente recibida', 'Recibida', 'Cancelada'];
@@ -84,7 +89,9 @@ $ocPill = [
       </select>
       <button class="btn btn-outline-navy">Buscar</button>
       <a class="btn btn-outline-navy" href="?m=ordenes">Restablecer</a>
-      <button type="button" class="btn btn-navy ms-auto" onclick="openOcForm()">Crear orden de compra</button>
+      <?php if ($canWriteCompras): ?>
+        <button type="button" class="btn btn-navy ms-auto" onclick="openOcForm()">Crear orden de compra</button>
+      <?php endif; ?>
     </form>
   </div>
 
@@ -106,18 +113,18 @@ $ocPill = [
           <td><span class="pill <?= $ocPill[$oc['estado']] ?? '' ?>"><?= e($oc['estado']) ?></span></td>
           <td class="text-end text-nowrap">
             <button class="btn btn-sm" onclick="viewOc(<?= (int)$oc['id'] ?>)" title="Ver detalle y recepciones"><i class="bi bi-eye"></i></button>
-            <?php if ($oc['estado'] === 'Borrador'): ?>
+            <?php if ($canWriteCompras && $oc['estado'] === 'Borrador'): ?>
               <button class="btn btn-sm" onclick="openOcForm(<?= (int)$oc['id'] ?>)" title="Editar"><i class="bi bi-pencil-square"></i></button>
               <button class="btn btn-sm text-primary" onclick="changeOcEstado(<?= (int)$oc['id'] ?>, 'Pendiente')" title="Confirmar / Pasar a Pendiente"><i class="bi bi-send-check-fill"></i></button>
               <button class="btn btn-sm text-warning" onclick="changeOcEstado(<?= (int)$oc['id'] ?>, 'Cancelada')" title="Cancelar orden"><i class="bi bi-x-circle-fill"></i></button>
               <button class="btn btn-sm text-danger" onclick="delOc(<?= (int)$oc['id'] ?>)" title="Eliminar borrador"><i class="bi bi-trash"></i></button>
-            <?php elseif ($oc['estado'] === 'Pendiente'): ?>
+            <?php elseif ($canWriteCompras && $oc['estado'] === 'Pendiente'): ?>
               <button class="btn btn-sm" onclick="openOcForm(<?= (int)$oc['id'] ?>)" title="Editar"><i class="bi bi-pencil-square"></i></button>
               <button class="btn btn-sm text-success" onclick="openRecModal(<?= (int)$oc['id'] ?>)" title="Registrar recepción"><i class="bi bi-box-arrow-in-down"></i></button>
               <button class="btn btn-sm text-warning" onclick="changeOcEstado(<?= (int)$oc['id'] ?>, 'Cancelada')" title="Cancelar orden"><i class="bi bi-x-circle-fill"></i></button>
-            <?php elseif ($oc['estado'] === 'Parcialmente recibida'): ?>
+            <?php elseif ($canWriteCompras && $oc['estado'] === 'Parcialmente recibida'): ?>
               <button class="btn btn-sm text-success" onclick="openRecModal(<?= (int)$oc['id'] ?>)" title="Registrar recepción pendiente"><i class="bi bi-box-arrow-in-down"></i></button>
-            <?php elseif ($oc['estado'] === 'Cancelada'): ?>
+            <?php elseif ($canWriteCompras && $oc['estado'] === 'Cancelada'): ?>
               <button class="btn btn-sm text-danger" onclick="delOc(<?= (int)$oc['id'] ?>)" title="Eliminar cancelada"><i class="bi bi-trash"></i></button>
             <?php endif; ?>
           </td>
