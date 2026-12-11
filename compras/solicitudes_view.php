@@ -16,16 +16,29 @@ if ($q !== '') {
     $params[] = "%$q%";
 }
 
+$page = getPage();
+$perPage = getPerPage();
+
+$fromSql = "
+    FROM solicitudes s
+    JOIN empleados e ON e.id = s.empleado_id
+    JOIN departamentos d ON d.id = s.departamento_id
+" . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+
+$cntSt = $db->prepare("SELECT COUNT(*)$fromSql");
+$cntSt->execute($params);
+$totalRows = (int)$cntSt->fetchColumn();
+$totalPages = max(1, (int)ceil($totalRows / $perPage));
+if ($page > $totalPages) $page = $totalPages;
+$offset = ($page - 1) * $perPage;
+
 $sql = "
     SELECT s.*,
            CONCAT(e.nombre, ' ', e.apellido) AS empleado_txt,
            d.nombre AS departamento_txt,
            (SELECT COUNT(*) FROM solicitud_detalles sd WHERE sd.solicitud_id = s.id) AS total_items,
            (SELECT COALESCE(SUM(sd.cantidad), 0) FROM solicitud_detalles sd WHERE sd.solicitud_id = s.id) AS total_unidades
-    FROM solicitudes s
-    JOIN empleados e ON e.id = s.empleado_id
-    JOIN departamentos d ON d.id = s.departamento_id
-" . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY s.id DESC';
+    $fromSql ORDER BY s.id DESC LIMIT $perPage OFFSET $offset";
 
 $st = $db->prepare($sql);
 $st->execute($params);
@@ -43,8 +56,8 @@ $solPill = [
 ?>
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Solicitudes de artículos</h1>
-    <div><button class="btn btn-outline-navy"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
-         <button class="btn btn-outline-navy"><i class="bi bi-gear-fill"></i> Ajustes</button></div>
+    <div class="no-print"><button type="button" class="btn btn-outline-navy" onclick="openHelpModal()"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
+         <button type="button" class="btn btn-outline-navy" onclick="openSettingsModal()"><i class="bi bi-gear-fill"></i> Ajustes</button></div>
   </div>
 
   <div class="panel mb-3">
@@ -95,6 +108,7 @@ $solPill = [
       <?php endif; ?>
       </tbody>
     </table>
+    <?= renderPagination($page, $totalPages, $totalRows, $perPage, ['m' => 'solicitudes', 'q' => $q, 'estado' => $estFilter]) ?>
   </div>
 
 <div class="modal fade" id="solModal" tabindex="-1"><div class="modal-dialog modal-lg"><form class="modal-content" id="solForm">

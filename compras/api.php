@@ -94,11 +94,50 @@ try {
         if ($id <= 0) fail('ID inválido.');
         $db->prepare("DELETE FROM $T WHERE id=?")->execute([$id]);
         echo json_encode(['ok' => true]);
+    } elseif ($a === 'bulk') {
+        $op = trim((string)($_POST['op'] ?? ''));
+        if (!in_array($op, ['activate', 'deactivate', 'delete'], true)) fail('Operación masiva inválida.');
+
+        $rawIds = $_POST['ids'] ?? '';
+        if (is_string($rawIds)) {
+            $decoded = json_decode($rawIds, true);
+            $rawIds = is_array($decoded) ? $decoded : explode(',', $rawIds);
+        }
+        if (!is_array($rawIds)) fail('Lista de registros inválida.');
+
+        $ids = [];
+        foreach ($rawIds as $val) {
+            if (preg_match('/^[1-9]\d*$/', trim((string)$val))) {
+                $ids[(int)$val] = (int)$val;
+            }
+        }
+        $ids = array_values($ids);
+        if (!$ids) fail('Seleccione al menos un registro válido.');
+
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $db->beginTransaction();
+        if ($op === 'activate' || $op === 'deactivate') {
+            $estadoVal = $op === 'activate' ? 1 : 0;
+            $st = $db->prepare("UPDATE $T SET estado = ? WHERE id IN ($ph)");
+            $st->execute(array_merge([$estadoVal], $ids));
+        } else {
+            $st = $db->prepare("DELETE FROM $T WHERE id IN ($ph)");
+            $st->execute($ids);
+        }
+        $affected = $st->rowCount();
+        $db->commit();
+        echo json_encode(['ok' => true, 'affected' => $affected, 'requested' => count($ids)]);
     } else {
         fail('Acción inválida.');
     }
 } catch (PDOException $ex) {
-    $msg = $ex->errorInfo[1] == 1062 ? 'Ya existe un registro con ese valor único (cédula, RNC, código o nombre).'
-         : ($ex->errorInfo[1] == 1451 ? 'No se puede eliminar: el registro está en uso. Márquelo como Inactivo.' : 'Error de base de datos.');
+    if ($db->inTransaction()) $db->rollBack();
+    $code = $ex->errorInfo[1] ?? 0;
+    if ($a === 'bulk' && $code == 1451) {
+        $msg = 'No se eliminó ningún registro porque uno o más están en uso por otros módulos. Márquelos como Inactivo.';
+    } else {
+        $msg = $code == 1062 ? 'Ya existe un registro con ese valor único (cédula, RNC, código o nombre).'
+             : ($code == 1451 ? 'No se puede eliminar: el registro está en uso. Márquelo como Inactivo.' : 'Error de base de datos.');
+    }
     echo json_encode(['ok' => false, 'msg' => $msg]);
 }

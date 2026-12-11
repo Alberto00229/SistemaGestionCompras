@@ -39,5 +39,45 @@ async function del(id) {
   r.ok ? location.reload() : alert(r.msg);
 }
 
-document.getElementById('all').addEventListener('change', e =>
-  document.querySelectorAll('.row-check').forEach(c => c.checked = e.target.checked));
+function getSelectedIds() {
+  return [...document.querySelectorAll('.row-check:checked')].map(c => c.value).filter(Boolean);
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById('bulkBar');
+  const cnt = document.getElementById('bulkCount');
+  const all = document.getElementById('all');
+  const checks = [...document.querySelectorAll('.row-check')];
+  const checked = checks.filter(c => c.checked).length;
+  if (cnt) cnt.textContent = String(checked);
+  if (bar) bar.classList.toggle('d-none', checked === 0);
+  if (all) {
+    all.checked = checks.length > 0 && checked === checks.length;
+    all.indeterminate = checked > 0 && checked < checks.length;
+  }
+}
+
+document.getElementById('all').addEventListener('change', e => {
+  document.querySelectorAll('.row-check').forEach(c => { c.checked = e.target.checked; });
+  updateBulkBar();
+});
+
+document.querySelectorAll('.row-check').forEach(c => c.addEventListener('change', updateBulkBar));
+
+async function runBulk(op) {
+  const ids = getSelectedIds();
+  if (!ids.length) return;
+  const labels = {
+    activate: `¿Activar los ${ids.length} registro(s) seleccionados?`,
+    deactivate: `¿Inactivar los ${ids.length} registro(s) seleccionados?`,
+    delete: `¿Eliminar permanentemente los ${ids.length} registro(s) seleccionados? Esta acción no se puede deshacer.`,
+  };
+  if (!confirm(labels[op] || '¿Confirmar acción masiva?')) return;
+
+  const fd = new FormData();
+  fd.append('op', op);
+  fd.append('ids', JSON.stringify(ids));
+  const r = await (await fetch(api('bulk'), { method: 'POST', body: fd })).json();
+  if (r.ok) location.reload();
+  else alert(r.msg || 'No se pudo completar la acción masiva.');
+}

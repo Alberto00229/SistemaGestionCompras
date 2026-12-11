@@ -31,3 +31,16 @@ h1 { font-size: 1.6rem; font-weight: 700; margin: 0; }
 .items-table th { font-size: .74rem; }
 .items-table td { vertical-align: middle; font-weight: 400 !important; color: #222 !important; }
 .totals-box { background: #f7f9fc; border: 1px solid #dbe3f0; border-radius: 8px; padding: .75rem 1rem; }
+.kpi-card { background: #fff; border-radius: 10px; padding: 1rem; border-left: 4px solid var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,.08); height: 100%; }
+.kpi-card .kpi-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: #555; font-weight: 700; }
+.kpi-card .kpi-val { font-size: 1.45rem; font-weight: 700; color: var(--navy); margin: .25rem 0; }
+.kpi-card .kpi-sub { font-size: .75rem; color: #666; }
+.bulk-bar { background: #eef3fb; border: 1px solid #c5d6f2; border-radius: 8px; padding: .55rem .85rem; margin-bottom: .75rem; }
+.pagination .page-link { color: var(--navy); font-size: .78rem; }
+.pagination .page-item.active .page-link { background: var(--navy); border-color: var(--navy); color: #fff; }
+@media print {
+  body { background: #fff !important; font-size: .8rem; }
+  .topbar, .sidebar, .no-print, .btn, .modal { display: none !important; }
+  .content { margin: 0 !important; padding: 0 !important; }
+  .panel, .kpi-card { box-shadow: none !important; border: 1px solid #ddd !important; break-inside: avoid; }
+}

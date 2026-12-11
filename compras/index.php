@@ -1,12 +1,18 @@
 <?php
 require 'config.php';
 $m = $_GET['m'] ?? 'empleados';
-$CUSTOM_MODULES = ['solicitudes' => 'Solicitudes de artículos', 'ordenes' => 'Órdenes de compra'];
+$CUSTOM_MODULES = [
+    'solicitudes' => 'Solicitudes de artículos',
+    'ordenes' => 'Órdenes de compra',
+    'consultas' => 'Consultas avanzadas',
+    'reportes' => 'Reportes',
+];
 $isCustom = isset($CUSTOM_MODULES[$m]);
 if (!$isCustom && !isset($MODULES[$m])) $m = 'empleados';
 
 if (!$isCustom) {
     $M = $MODULES[$m]; $T = $M['table']; $q = trim($_GET['q'] ?? '');
+    $page = getPage(); $perPage = getPerPage();
     $sel = ['t.*']; $joins = []; $txt = []; $opts = [];
     $ji = 0;
     foreach ($M['f'] as $k => $f) {
@@ -18,9 +24,19 @@ if (!$isCustom) {
             $opts[$k] = $db->query("SELECT id,nombre FROM {$f[2]} WHERE estado=1 ORDER BY nombre")->fetchAll();
         } elseif ($f[1] !== 'estado') $txt[] = "t.$k";
     }
-    $sql = 'SELECT ' . implode(',', $sel) . " FROM $T t" . ($joins ? ' ' . implode(' ', $joins) : ''); $p = [];
-    if ($q !== '') { $sql .= " WHERE CONCAT_WS(' '," . implode(',', $txt) . ") LIKE ?"; $p[] = "%$q%"; }
-    $st = $db->prepare($sql . ' ORDER BY t.id DESC'); $st->execute($p); $rows = $st->fetchAll();
+    $fromSql = " FROM $T t" . ($joins ? ' ' . implode(' ', $joins) : '');
+    $whereSql = ''; $p = [];
+    if ($q !== '') { $whereSql = " WHERE CONCAT_WS(' '," . implode(',', $txt) . ") LIKE ?"; $p[] = "%$q%"; }
+
+    $cntSt = $db->prepare("SELECT COUNT(*)$fromSql$whereSql");
+    $cntSt->execute($p);
+    $totalRows = (int)$cntSt->fetchColumn();
+    $totalPages = max(1, (int)ceil($totalRows / $perPage));
+    if ($page > $totalPages) $page = $totalPages;
+    $offset = ($page - 1) * $perPage;
+
+    $sql = 'SELECT ' . implode(',', $sel) . "$fromSql$whereSql ORDER BY t.id DESC LIMIT $perPage OFFSET $offset";
+    $st = $db->prepare($sql); $st->execute($p); $rows = $st->fetchAll();
     $pageTitle = $M['t'];
 } else {
     $pageTitle = $CUSTOM_MODULES[$m];
@@ -40,8 +56,10 @@ if (!$isCustom) {
   <i class="bi bi-bag-check-fill logo"></i>
   <nav>
     <a href="?m=empleados">Empleados</a><a href="?m=departamentos">Departamentos</a><a href="?m=articulos">Artículos</a><a href="?m=proveedores">Proveedores</a>
-    <a href="?m=solicitudes">Solicitudes</a><a href="?m=ordenes">Órdenes de compra</a>
-    <a href="?m=<?= e($m) ?>" class="create" onclick="openForm();return false;"><i class="bi bi-plus-lg"></i> Crear nuevo</a>
+    <a href="?m=solicitudes">Solicitudes</a><a href="?m=ordenes">Órdenes de compra</a><a href="?m=consultas">Consultas</a><a href="?m=reportes">Reportes</a>
+    <?php if (!in_array($m, ['consultas', 'reportes'], true)): ?>
+      <a href="?m=<?= e($m) ?>" class="create" onclick="openForm();return false;"><i class="bi bi-plus-lg"></i> Crear nuevo</a>
+    <?php endif; ?>
   </nav>
 </header>
 
@@ -58,8 +76,8 @@ if (!$isCustom) {
 <?php else: ?>
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1><?= e($M['t']) ?></h1>
-    <div><button class="btn btn-outline-navy"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
-         <button class="btn btn-outline-navy"><i class="bi bi-gear-fill"></i> Ajustes</button></div>
+    <div class="no-print"><button type="button" class="btn btn-outline-navy" onclick="openHelpModal()"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
+         <button type="button" class="btn btn-outline-navy" onclick="openSettingsModal()"><i class="bi bi-gear-fill"></i> Ajustes</button></div>
   </div>
 
   <div class="panel mb-3">
@@ -72,6 +90,15 @@ if (!$isCustom) {
     </form>
   </div>
 
+  <div class="bulk-bar d-none d-flex flex-wrap align-items-center justify-content-between gap-2" id="bulkBar">
+    <span class="small fw-semibold"><span id="bulkCount">0</span> registro(s) seleccionado(s)</span>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-navy" onclick="runBulk('activate')"><i class="bi bi-check-circle"></i> Activar</button>
+      <button type="button" class="btn btn-sm btn-outline-navy" onclick="runBulk('deactivate')"><i class="bi bi-slash-circle"></i> Inactivar</button>
+      <button type="button" class="btn btn-sm btn-danger" onclick="runBulk('delete')"><i class="bi bi-trash"></i> Eliminar</button>
+    </div>
+  </div>
+
   <div class="panel table-responsive">
     <table class="table table-hover align-middle">
       <thead><tr>
@@ -81,7 +108,7 @@ if (!$isCustom) {
       <tbody>
       <?php foreach ($rows as $r): ?>
         <tr>
-          <td><input type="checkbox" class="form-check-input row-check"></td><td><?= $r['id'] ?></td>
+          <td><input type="checkbox" class="form-check-input row-check" value="<?= (int)$r['id'] ?>"></td><td><?= $r['id'] ?></td>
           <?php foreach ($M['f'] as $k => $f): ?>
             <td><?php if ($f[1] === 'estado'): ?>
                   <span class="pill <?= $r[$k] ? '' : 'pill-off' ?>"><?= $r[$k] ? 'Activo' : 'Inactivo' ?></span>
@@ -98,6 +125,7 @@ if (!$isCustom) {
       <?php endif; ?>
       </tbody>
     </table>
+    <?= renderPagination($page, $totalPages, $totalRows, $perPage, ['m' => $m, 'q' => $q]) ?>
   </div>
 <?php endif; ?>
 </main>
@@ -129,7 +157,49 @@ if (!$isCustom) {
 </form></div></div>
 <?php endif; ?>
 
-<script>const MOD = <?= json_encode($m) ?>, TITLE = <?= json_encode($pageTitle) ?>;</script>
+<div class="modal fade" id="helpModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="helpModalTitle"><i class="bi bi-question-circle-fill me-2"></i>Ayuda</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="helpModalBody"></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-navy" data-bs-dismiss="modal">Cerrar</button></div>
+</div></div></div>
+
+<div class="modal fade" id="settingsModal" tabindex="-1"><div class="modal-dialog"><form class="modal-content" id="settingsForm">
+  <div class="modal-header"><h5 class="modal-title"><i class="bi bi-gear-fill me-2"></i>Ajustes del sistema</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="mb-3">
+      <label class="form-label fw-semibold" for="setPerPage">Registros por página</label>
+      <select id="setPerPage" name="per_page" class="form-select">
+        <option value="10">10 registros</option>
+        <option value="25">25 registros</option>
+        <option value="50">50 registros</option>
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold" for="setStockMin">Umbral de stock bajo (unidades)</label>
+      <input id="setStockMin" name="stock_min" type="number" min="0" max="100000" step="1" class="form-control" required>
+      <div class="form-text">Se usa en Consultas de inventario y Reportes para resaltar artículos con baja existencia.</div>
+    </div>
+    <div class="border rounded p-2 bg-light small text-muted">
+      <div><strong>Módulo actual:</strong> <?= e($pageTitle) ?></div>
+      <div><strong>PHP:</strong> <?= e(PHP_VERSION) ?> | <strong>Base de datos:</strong> compras</div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary me-auto" onclick="resetSettingsDefaults()">Restaurar valores por defecto</button>
+    <button type="button" class="btn btn-outline-navy" data-bs-dismiss="modal">Cancelar</button>
+    <button class="btn btn-navy">Guardar ajustes</button>
+  </div>
+</form></div></div>
+
+<script>
+const MOD = <?= json_encode($m) ?>, TITLE = <?= json_encode($pageTitle) ?>;
+const DEFAULT_PER_PAGE = <?= (int)getPerPage() ?>, DEFAULT_STOCK_MIN = <?= (int)getStockMin() ?>;
+</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="<?= $isCustom ? 'compras.js' : 'app.js' ?>"></script>
+<script src="ui_common.js"></script>
+<?php if (!$isCustom): ?>
+<script src="app.js"></script>
+<?php elseif (in_array($m, ['solicitudes', 'ordenes', 'consultas'], true)): ?>
+<script src="compras.js"></script>
+<?php endif; ?>
 </body></html>

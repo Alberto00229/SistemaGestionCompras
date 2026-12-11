@@ -16,6 +16,22 @@ if ($q !== '') {
     $params[] = "%$q%";
 }
 
+$page = getPage();
+$perPage = getPerPage();
+
+$fromSql = "
+    FROM ordenes_compra oc
+    JOIN proveedores p ON p.id = oc.proveedor_id
+    LEFT JOIN solicitudes s ON s.id = oc.solicitud_id
+" . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+
+$cntSt = $db->prepare("SELECT COUNT(*)$fromSql");
+$cntSt->execute($params);
+$totalRows = (int)$cntSt->fetchColumn();
+$totalPages = max(1, (int)ceil($totalRows / $perPage));
+if ($page > $totalPages) $page = $totalPages;
+$offset = ($page - 1) * $perPage;
+
 $sql = "
     SELECT oc.*,
            p.nombre AS proveedor_txt,
@@ -23,10 +39,7 @@ $sql = "
            (SELECT COUNT(*) FROM orden_detalles od WHERE od.orden_id = oc.id) AS total_items,
            (SELECT COALESCE(SUM(od.cantidad), 0) FROM orden_detalles od WHERE od.orden_id = oc.id) AS total_unidades,
            (SELECT COALESCE(SUM(od.cantidad_recibida), 0) FROM orden_detalles od WHERE od.orden_id = oc.id) AS unidades_recibidas
-    FROM ordenes_compra oc
-    JOIN proveedores p ON p.id = oc.proveedor_id
-    LEFT JOIN solicitudes s ON s.id = oc.solicitud_id
-" . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY oc.id DESC';
+    $fromSql ORDER BY oc.id DESC LIMIT $perPage OFFSET $offset";
 
 $st = $db->prepare($sql);
 $st->execute($params);
@@ -55,8 +68,8 @@ $ocPill = [
 ?>
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Órdenes de compra</h1>
-    <div><button class="btn btn-outline-navy"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
-         <button class="btn btn-outline-navy"><i class="bi bi-gear-fill"></i> Ajustes</button></div>
+    <div class="no-print"><button type="button" class="btn btn-outline-navy" onclick="openHelpModal()"><i class="bi bi-question-circle-fill"></i> Ayuda</button>
+         <button type="button" class="btn btn-outline-navy" onclick="openSettingsModal()"><i class="bi bi-gear-fill"></i> Ajustes</button></div>
   </div>
 
   <div class="panel mb-3">
@@ -114,6 +127,7 @@ $ocPill = [
       <?php endif; ?>
       </tbody>
     </table>
+    <?= renderPagination($page, $totalPages, $totalRows, $perPage, ['m' => 'ordenes', 'q' => $q, 'estado' => $estFilter]) ?>
   </div>
 
 <!-- Modal Crear / Editar Orden -->
