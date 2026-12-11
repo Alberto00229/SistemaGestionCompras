@@ -49,7 +49,7 @@ $totalPages = max(1, (int)ceil($totalRows / $perPage));
 if ($page > $totalPages) $page = $totalPages;
 $offset = ($page - 1) * $perPage;
 
-$sql = "SELECT u.id, u.username, u.nombre, u.email, u.rol, u.empleado_id, u.debe_cambiar_password, u.estado, u.ultimo_acceso,
+$sql = "SELECT u.id, u.username, u.nombre, u.email, u.email_verificado, u.rol, u.empleado_id, u.debe_cambiar_password, u.estado, u.ultimo_acceso,
                CONCAT(e.nombre, ' ', e.apellido) AS empleado_txt
         $fromSql ORDER BY u.id DESC LIMIT $perPage OFFSET $offset";
 $st = $db->prepare($sql);
@@ -108,7 +108,12 @@ $rolPill = [
             <?php endif; ?>
           </td>
           <td><?= e($u['nombre']) ?></td>
-          <td><?= e($u['email'] ?: '—') ?></td>
+          <td>
+            <?= e($u['email'] ?: '—') ?>
+            <?php if ((int)$u['email_verificado'] === 0): ?>
+              <span class="pill pill-warn ms-1" title="Correo pendiente de verificación">Pendiente correo</span>
+            <?php endif; ?>
+          </td>
           <td><span class="pill <?= $rolPill[$u['rol']] ?? '' ?>"><?= e($u['rol']) ?></span></td>
           <td><?= e($u['empleado_txt'] ?: '—') ?></td>
           <td><?= e($u['ultimo_acceso'] ?: 'Nunca') ?></td>

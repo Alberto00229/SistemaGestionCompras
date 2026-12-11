@@ -24,21 +24,36 @@ Aplicación web en **PHP 8 + MariaDB/MySQL + Bootstrap 5** para la gestión inte
      ```bash
      mysql -u root < compras/database.sql
      ```
-   - Esto crea las 12 tablas del sistema (`departamentos`, `empleados`, `articulos`, `proveedores`, `solicitudes`, `solicitud_detalles`, `ordenes_compra`, `orden_detalles`, `recepciones`, `recepcion_detalles`, `usuarios`, `login_intentos`) junto con los catálogos iniciales básicos.
+   - Esto crea las 14 tablas del sistema (`departamentos`, `empleados`, `articulos`, `proveedores`, `solicitudes`, `solicitud_detalles`, `ordenes_compra`, `orden_detalles`, `recepciones`, `recepcion_detalles`, `usuarios`, `login_intentos`, `email_verificaciones`, `registro_intentos`) junto con los catálogos iniciales básicos.
 
-3. **Configuración de conexión (opcional):**
+3. **Configuración de conexión y correo Gmail SMTP (recomendado):**
    - Por defecto, [compras/config.php](compras/config.php) se conecta a `localhost:3306`, base de datos `compras`, usuario `root` sin contraseña (configuración estándar de XAMPP).
-   - Para usar credenciales distintas sin modificar el código fuente, copie [compras/config.local.example.php](compras/config.local.example.php) como `compras/config.local.php` (ignorado por Git en `.gitignore`) y ajuste los valores:
+   - Para configurar la base de datos o el envío de correos de verificación mediante **Gmail SMTP + PHPMailer** sin exponer credenciales en el repositorio, copie [compras/config.local.example.php](compras/config.local.example.php) como `compras/config.local.php` (excluido por `.gitignore`) y complete sus datos:
      ```php
      <?php
      return [
          'host' => 'localhost',
          'port' => 3306,
          'dbname' => 'compras',
-         'user' => 'su_usuario',
-         'pass' => 'su_contraseña',
+         'user' => 'root',
+         'pass' => '',
+         'mail' => [
+             'smtp_host'       => 'smtp.gmail.com',
+             'smtp_port'       => 587,
+             'smtp_encryption' => 'tls',
+             'smtp_user'       => 'su_correo@gmail.com',
+             'smtp_pass'       => 'su_app_password_de_16_caracteres',
+             'from_email'      => 'su_correo@gmail.com',
+             'from_name'       => 'Sistema de Gestión de Compras',
+             'app_url'         => 'http://localhost:8000',
+         ],
      ];
      ```
+   - **Cómo generar la contraseña de aplicación de Google (App Password):**
+     1. Active la **Verificación en 2 pasos** en su cuenta de Google (*Cuenta de Google → Seguridad*).
+     2. Entre en *Seguridad → Contraseñas de aplicaciones* (o busque *"Contraseñas de aplicaciones"* en la barra de búsqueda de su cuenta de Google).
+     3. Cree una nueva contraseña de aplicación (ej. nombre `SistemaCompras`) y copie los 16 caracteres generados en `'smtp_pass'` dentro de `compras/config.local.php`.
+     4. Ajuste `'app_url'` según la URL donde se ejecute la aplicación (por ejemplo `http://localhost:8000` o `http://localhost/compras`).
 
 ---
 
@@ -85,7 +100,7 @@ Copie `compras` a `C:\xampp\htdocs\compras`, inicie Apache y MySQL en XAMPP Cont
 - **Solicitudes de artículos:** solicitudes multi-artículo con flujo `Pendiente` → `Aprobada` / `Rechazada` (las procesadas quedan bloqueadas para edición/eliminación).
 - **Órdenes de compra y recepciones:** creación directa o desde solicitudes aprobadas, cálculo automático de subtotales y totales, recepciones parciales o completas dentro de transacciones SQL (`FOR UPDATE`), bloqueo contra doble procesamiento (`idempotency_key`) y actualización exacta del inventario únicamente al recibir mercancía.
 - **Consultas avanzadas y Reportes:** filtros combinados por fecha, entidad y estado, tarjetas KPI, tablas resumen, vista imprimible (`Imprimir / PDF`) y exportación CSV (UTF-8 con BOM).
-- **Gestión de usuarios:** administración de cuentas, roles, vinculación con empleados, cambio obligatorio de contraseña y cambio de contraseña propia.
+- **Gestión de usuarios y registro público:** administración de cuentas, roles, vinculación con empleados, cambio obligatorio de contraseña, registro público (`registro.php`), verificación de correo mediante enlace único (`verificar_correo.php`) y reenvío (`reenviar_verificacion.php`).
 
 ---
 
@@ -110,5 +125,6 @@ Copie `compras` a `C:\xampp\htdocs\compras`, inicie Apache y MySQL en XAMPP Cont
 - **Seguridad de sesiones:** cookies con `HttpOnly`, `SameSite=Lax`, `use_strict_mode=1`, `use_only_cookies=1`, `Secure` automático bajo HTTPS, regeneración de ID al iniciar sesión o cambiar contraseña y cierre automático tras 30 minutos de inactividad.
 - **Protección contra fuerza bruta:** registro de intentos fallidos en la tabla `login_intentos` (independiente de la sesión PHP), con bloqueo temporal de 15 minutos tras 5 intentos fallidos por usuario o 15 por IP (`HTTP 429`).
 - **Protección CSRF:** token aleatorio por sesión (`bin2hex(random_bytes(32))`) validado con `hash_equals()` en todas las operaciones `POST`, incluyendo `logout.php`, cambio de contraseña y APIs JSON (`X-CSRF-Token`).
-- **Autorización en servidor:** todas las páginas, APIs (`api.php`, `api_compras.php`, `api_usuarios.php`) y descargas (`export_csv.php`) validan autenticación, estado activo del usuario en BD y permisos de rol en el backend.
-- **Integridad administrativa:** el sistema impide eliminar, inactivar o degradar al último usuario `Administrador` activo y bloquea que un administrador elimine su propia sesión activa.
+- **Autorización en servidor:** todas las páginas, APIs (`api.php`, `api_compras.php`, `api_usuarios.php`) y descargas (`export_csv.php`) validan autenticación, estado activo del usuario en BD, verificación de correo y permisos de rol en el backend.
+- **Registro público y verificación de correo:** los nuevos registros quedan inactivos (`estado = 0`, `email_verificado = 0`) con rol fijo `Consulta` hasta validar un enlace único de un solo uso con vigencia de 24 horas (almacenado solo como hash SHA-256 en `email_verificaciones`), con protección CSRF, rate limiting en `registro_intentos` y mensajes uniformes anti-enumeración.
+- **Integridad administrativa:** ningún usuario puede modificar su propio rol, y el sistema impide eliminar, inactivar o degradar al último usuario `Administrador` activo.

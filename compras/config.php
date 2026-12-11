@@ -10,12 +10,34 @@ $dbCfg = [
     'user' => 'root',
     'pass' => '',
 ];
+$mailCfg = [
+    'smtp_host'       => 'smtp.gmail.com',
+    'smtp_port'       => 587,
+    'smtp_encryption' => 'tls',
+    'smtp_user'       => '',
+    'smtp_pass'       => '',
+    'from_email'      => '',
+    'from_name'       => 'Sistema de Gestión de Compras',
+    'app_url'         => 'http://localhost:8000',
+];
 $localCfgFile = __DIR__ . '/config.local.php';
 if (is_file($localCfgFile)) {
     $customCfg = require $localCfgFile;
     if (is_array($customCfg)) {
+        if (isset($customCfg['mail']) && is_array($customCfg['mail'])) {
+            $mailCfg = array_merge($mailCfg, $customCfg['mail']);
+        }
+        unset($customCfg['mail']);
         $dbCfg = array_merge($dbCfg, $customCfg);
     }
+}
+
+function isMailConfigured(array $mailCfg): bool {
+    return trim((string)($mailCfg['smtp_host'] ?? '')) !== ''
+        && trim((string)($mailCfg['smtp_user'] ?? '')) !== ''
+        && trim((string)($mailCfg['smtp_pass'] ?? '')) !== ''
+        && filter_var((string)($mailCfg['from_email'] ?? ''), FILTER_VALIDATE_EMAIL) !== false
+        && trim((string)($mailCfg['app_url'] ?? '')) !== '';
 }
 
 try {

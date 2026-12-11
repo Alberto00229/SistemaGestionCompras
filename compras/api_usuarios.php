@@ -64,8 +64,8 @@ try {
             failUsr('ID de usuario inválido.');
         }
         $st = $db->prepare("
-            SELECT u.id, u.username, u.nombre, u.email, u.rol, u.empleado_id,
-                   u.debe_cambiar_password, u.estado, u.ultimo_acceso,
+            SELECT u.id, u.username, u.nombre, u.email, u.email_verificado, u.email_verificado_en,
+                   u.rol, u.empleado_id, u.debe_cambiar_password, u.estado, u.ultimo_acceso,
                    CONCAT(e.nombre, ' ', e.apellido) AS empleado_txt
             FROM usuarios u
             LEFT JOIN empleados e ON e.id = u.empleado_id
@@ -130,6 +130,10 @@ try {
             if (!$current) {
                 $db->rollBack();
                 failUsr('El usuario que intenta editar no existe.');
+            }
+            if ($id === (int)$AUTH_USER['id'] && $rol !== $current['rol']) {
+                $db->rollBack();
+                failUsr('No puede modificar su propio rol.');
             }
 
             $wasActiveAdmin = ($current['rol'] === 'Administrador' && (int)$current['estado'] === 1);

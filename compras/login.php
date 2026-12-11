@@ -27,11 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(429);
             $error = 'Demasiados intentos fallidos. Espere 15 minutos antes de volver a intentarlo.';
         } else {
-            $st = $db->prepare('SELECT id, username, password_hash, rol, debe_cambiar_password, estado FROM usuarios WHERE username = ?');
+            $st = $db->prepare('SELECT id, username, password_hash, rol, debe_cambiar_password, estado, email_verificado FROM usuarios WHERE username = ?');
             $st->execute([$usernameVal]);
             $u = $st->fetch();
 
-            if ($u && (int)$u['estado'] === 1 && password_verify($password, $u['password_hash'])) {
+            if ($u && (int)$u['estado'] === 1 && (int)$u['email_verificado'] === 1 && password_verify($password, $u['password_hash'])) {
                 clearLoginFailures($db, $usernameVal, $ip);
                 if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
                     $newHash = password_hash($password, PASSWORD_DEFAULT);
@@ -95,6 +95,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
     <button class="btn btn-navy w-100 py-2">Entrar</button>
   </form>
+
+  <div class="text-center mt-3 pt-3 border-top small">
+    <div class="mb-1"><a href="registro.php" class="text-decoration-none fw-semibold">¿No tienes cuenta? Regístrate aquí</a></div>
+    <div><a href="reenviar_verificacion.php" class="text-decoration-none text-muted">¿No recibiste el correo de verificación? Reenviar</a></div>
+  </div>
 </div>
 </body>
 </html>

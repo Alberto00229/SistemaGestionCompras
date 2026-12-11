@@ -126,6 +126,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
   username VARCHAR(50) NOT NULL UNIQUE,
   nombre VARCHAR(120) NOT NULL,
   email VARCHAR(120) NULL UNIQUE,
+  email_verificado TINYINT(1) NOT NULL DEFAULT 1,
+  email_verificado_en DATETIME NULL,
   password_hash VARCHAR(255) NOT NULL,
   rol ENUM('Administrador','Compras','Consulta') NOT NULL DEFAULT 'Consulta',
   empleado_id INT NULL,
@@ -145,4 +147,26 @@ CREATE TABLE IF NOT EXISTS login_intentos (
   intento_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_login_user_time (username, intento_en),
   INDEX idx_login_ip_time (ip_address, intento_en)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS email_verificaciones (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expira_en DATETIME NOT NULL,
+  usado_en DATETIME NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_ev_usuario (usuario_id),
+  INDEX idx_ev_expira (expira_en),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS registro_intentos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  accion ENUM('registro','reenvio') NOT NULL,
+  identificador VARCHAR(120) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  intento_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_reg_ip_time (accion, ip_address, intento_en),
+  INDEX idx_reg_id_time (accion, identificador, intento_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -113,10 +113,10 @@ function currentUser(PDO $db): ?array {
     if ($uid <= 0) {
         return null;
     }
-    $st = $db->prepare('SELECT id, username, nombre, email, rol, empleado_id, debe_cambiar_password, estado FROM usuarios WHERE id = ?');
+    $st = $db->prepare('SELECT id, username, nombre, email, email_verificado, rol, empleado_id, debe_cambiar_password, estado FROM usuarios WHERE id = ?');
     $st->execute([$uid]);
     $u = $st->fetch();
-    if (!$u || (int)$u['estado'] !== 1) {
+    if (!$u || (int)$u['estado'] !== 1 || (int)$u['email_verificado'] !== 1) {
         $_SESSION = [];
         return null;
     }
@@ -223,4 +223,31 @@ function validatePasswordStrength(string $pw): ?string {
         return 'La contraseña debe incluir al menos una letra y un número.';
     }
     return null;
+}
+
+function isRegisterBlocked(PDO $db, string $accion, string $identificador, string $ip): bool {
+    $db->exec('DELETE FROM registro_intentos WHERE intento_en < DATE_SUB(NOW(), INTERVAL 24 HOUR)');
+    $stId = $db->prepare('SELECT COUNT(*) FROM registro_intentos WHERE accion = ? AND identificador = ? AND intento_en >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)');
+    $stId->execute([$accion, strtolower(substr($identificador, 0, 120))]);
+    if ((int)$stId->fetchColumn() >= 5) {
+        return true;
+    }
+    $stIp = $db->prepare('SELECT COUNT(*) FROM registro_intentos WHERE accion = ? AND ip_address = ? AND intento_en >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)');
+    $stIp->execute([$accion, $ip]);
+    return (int)$stIp->fetchColumn() >= 10;
+}
+
+function recordRegisterAttempt(PDO $db, string $accion, string $identificador, string $ip): void {
+    $st = $db->prepare('INSERT INTO registro_intentos (accion, identificador, ip_address) VALUES (?, ?, ?)');
+    $st->execute([$accion, strtolower(substr($identificador, 0, 120)), $ip]);
+}
+
+function createVerificationToken(PDO $db, int $userId): string {
+    $db->prepare('UPDATE email_verificaciones SET usado_en = NOW() WHERE usuario_id = ? AND usado_en IS NULL')
+       ->execute([$userId]);
+    $rawToken = bin2hex(random_bytes(32));
+    $tokenHash = hash('sha256', $rawToken);
+    $db->prepare('INSERT INTO email_verificaciones (usuario_id, token_hash, expira_en) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 24 HOUR))')
+       ->execute([$userId, $tokenHash]);
+    return $rawToken;
 }
