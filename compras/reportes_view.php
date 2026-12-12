@@ -86,6 +86,20 @@ $csvLink = fn($tipo) => 'export_csv.php?' . http_build_query(array_merge(['tipo'
         <div class="kpi-sub">Existencia &le; <?= (int)$stockMin ?> unidades</div>
       </div>
     </div>
+    <div class="col-md-6">
+      <div class="kpi-card">
+        <div class="kpi-label">Cuentas por pagar (Órdenes recibidas)</div>
+        <div class="kpi-val">RD$ <?= number_format($kpis['cxp_monto'], 2) ?></div>
+        <div class="kpi-sub"><?= (int)$kpis['cxp_ordenes'] ?> orden(es) recibida(s) con saldo pendiente</div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="kpi-card">
+        <div class="kpi-label">Pagos a proveedores en período</div>
+        <div class="kpi-val">RD$ <?= number_format($kpis['pagos_monto'], 2) ?></div>
+        <div class="kpi-sub"><?= (int)$kpis['pagos_count'] ?> pago(s) registrado(s)</div>
+      </div>
+    </div>
   </div>
 
   <div class="row g-3">
@@ -182,6 +196,58 @@ $csvLink = fn($tipo) => 'export_csv.php?' . http_build_query(array_merge(['tipo'
             </tr>
           <?php endforeach; if (!$rep['stock_bajo']): ?>
             <tr><td colspan="5" class="text-center text-muted py-3">Ningún artículo por debajo del umbral configurado</td></tr>
+          <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="panel table-responsive h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0">Cuentas por pagar (Órdenes recibidas)</h6>
+          <a class="btn btn-sm btn-outline-navy no-print" href="<?= e($csvLink('cuentas_por_pagar')) ?>"><i class="bi bi-filetype-csv"></i> CSV</a>
+        </div>
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Orden</th><th>Fecha</th><th>Proveedor</th><th class="text-end">Total</th><th class="text-end">Pagado</th><th class="text-end">Saldo</th><th>Estado</th></tr></thead>
+          <tbody>
+          <?php foreach ($rep['cuentas_por_pagar'] as $cx): ?>
+            <tr>
+              <td><?= e($cx['numero']) ?></td>
+              <td><?= e($cx['fecha']) ?></td>
+              <td><?= e($cx['proveedor_txt']) ?></td>
+              <td class="text-end">RD$ <?= number_format((float)$cx['total'], 2) ?></td>
+              <td class="text-end">RD$ <?= number_format((float)$cx['pagado'], 2) ?></td>
+              <td class="text-end">RD$ <?= number_format((float)$cx['saldo_pendiente'], 2) ?></td>
+              <td><span class="pill <?= $cx['estado_pago'] === 'Parcialmente pagada' ? 'pill-info' : 'pill-warn' ?>"><?= e($cx['estado_pago']) ?></span></td>
+            </tr>
+          <?php endforeach; if (!$rep['cuentas_por_pagar']): ?>
+            <tr><td colspan="7" class="text-center text-muted py-3">Sin saldos pendientes en órdenes recibidas</td></tr>
+          <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="panel table-responsive h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0">Pagos y saldos por proveedor</h6>
+          <a class="btn btn-sm btn-outline-navy no-print" href="<?= e($csvLink('pagos_proveedores')) ?>"><i class="bi bi-filetype-csv"></i> CSV</a>
+        </div>
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Proveedor</th><th>RNC</th><th class="text-end">Pagos</th><th class="text-end">Pagado</th><th class="text-end">Por pagar</th></tr></thead>
+          <tbody>
+          <?php foreach ($rep['pagos_proveedores'] as $pp): ?>
+            <tr>
+              <td><?= e($pp['nombre']) ?></td>
+              <td><?= e($pp['rnc']) ?></td>
+              <td class="text-end"><?= (int)$pp['pagos_registrados'] ?></td>
+              <td class="text-end">RD$ <?= number_format((float)$pp['monto_pagado'], 2) ?></td>
+              <td class="text-end">RD$ <?= number_format((float)$pp['saldo_por_pagar'], 2) ?></td>
+            </tr>
+          <?php endforeach; if (!$rep['pagos_proveedores']): ?>
+            <tr><td colspan="5" class="text-center text-muted py-3">Sin movimientos de pagos registrados</td></tr>
           <?php endif; ?>
           </tbody>
         </table>

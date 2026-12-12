@@ -4,7 +4,7 @@ if (!isset($AUTH_USER) || strcasecmp((string)realpath($_SERVER['SCRIPT_FILENAME'
     exit('Acceso directo no permitido.');
 }
 $tipo = $_GET['tipo'] ?? 'solicitudes';
-if (!in_array($tipo, ['solicitudes', 'ordenes', 'recepciones', 'inventario'], true)) {
+if (!in_array($tipo, ['solicitudes', 'ordenes', 'recepciones', 'inventario', 'pagos'], true)) {
     $tipo = 'solicitudes';
 }
 $desde = validDateOrEmpty($_GET['desde'] ?? '');
@@ -51,6 +51,7 @@ $estadosPorTipo = [
     'ordenes' => ['Borrador', 'Pendiente', 'Parcialmente recibida', 'Recibida', 'Cancelada'],
     'recepciones' => ['Parcialmente recibida', 'Recibida'],
     'inventario' => ['Activo', 'Inactivo'],
+    'pagos' => ['Registrado', 'Anulado'],
 ];
 
 $pillMap = [
@@ -61,6 +62,8 @@ $pillMap = [
     'Parcialmente recibida' => 'pill-info',
     'Recibida' => 'pill-ok',
     'Cancelada' => 'pill-off',
+    'Registrado' => 'pill-ok',
+    'Anulado' => 'pill-off',
 ];
 
 $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
@@ -93,6 +96,7 @@ $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
           <option value="ordenes" <?= $tipo === 'ordenes' ? 'selected' : '' ?>>Órdenes de compra</option>
           <option value="recepciones" <?= $tipo === 'recepciones' ? 'selected' : '' ?>>Recepciones de mercancía</option>
           <option value="inventario" <?= $tipo === 'inventario' ? 'selected' : '' ?>>Inventario de artículos</option>
+          <option value="pagos" <?= $tipo === 'pagos' ? 'selected' : '' ?>>Pagos a proveedores</option>
         </select>
       </div>
       <div class="col-md-2">
@@ -119,7 +123,7 @@ $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
 
       <div class="col-md-3">
         <label class="form-label fw-semibold small mb-1">Departamento</label>
-        <select name="departamento_id" class="form-select form-select-sm" <?= $tipo === 'inventario' ? 'disabled' : '' ?>>
+        <select name="departamento_id" class="form-select form-select-sm" <?= ($tipo === 'inventario' || $tipo === 'pagos') ? 'disabled' : '' ?>>
           <option value="">Todos</option>
           <?php foreach ($departamentos as $d): ?>
             <option value="<?= (int)$d['id'] ?>" <?= $depId === (int)$d['id'] ? 'selected' : '' ?>><?= e($d['nombre']) ?></option>
@@ -128,7 +132,7 @@ $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
       </div>
       <div class="col-md-3">
         <label class="form-label fw-semibold small mb-1">Empleado</label>
-        <select name="empleado_id" class="form-select form-select-sm" <?= $tipo === 'inventario' ? 'disabled' : '' ?>>
+        <select name="empleado_id" class="form-select form-select-sm" <?= ($tipo === 'inventario' || $tipo === 'pagos') ? 'disabled' : '' ?>>
           <option value="">Todos</option>
           <?php foreach ($empleados as $emp): ?>
             <option value="<?= (int)$emp['id'] ?>" <?= $empId === (int)$emp['id'] ? 'selected' : '' ?>><?= e($emp['nombre']) ?></option>
@@ -146,7 +150,7 @@ $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
       </div>
       <div class="col-md-3">
         <label class="form-label fw-semibold small mb-1">Artículo</label>
-        <select name="articulo_id" class="form-select form-select-sm">
+        <select name="articulo_id" class="form-select form-select-sm" <?= $tipo === 'pagos' ? 'disabled' : '' ?>>
           <option value="">Todos</option>
           <?php foreach ($articulos as $ar): ?>
             <option value="<?= (int)$ar['id'] ?>" <?= $artId === (int)$ar['id'] ? 'selected' : '' ?>><?= e($ar['codigo'] . ' - ' . $ar['nombre']) ?></option>
@@ -237,6 +241,29 @@ $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
         <?php endif; ?>
         </tbody>
       </table>
+    <?php elseif ($tipo === 'pagos'): ?>
+      <table class="table table-hover align-middle">
+        <thead><tr>
+          <th>Pago #</th><th>Fecha</th><th>Orden</th><th>Proveedor</th><th>Método / Ref.</th><th>Factura</th><th class="text-end">Monto</th><th>Estado</th><th class="text-end">Detalle</th>
+        </tr></thead>
+        <tbody>
+        <?php foreach ($rows as $r): ?>
+          <tr>
+            <td><?= e($r['numero']) ?></td>
+            <td><?= e($r['fecha_pago']) ?></td>
+            <td><?= e($r['orden_numero']) ?></td>
+            <td><?= e($r['proveedor_txt']) ?></td>
+            <td><?= e($r['metodo_pago']) ?><?= $r['referencia_pago'] ? ' (' . e($r['referencia_pago']) . ')' : '' ?></td>
+            <td><?= e($r['numero_factura'] ?: '—') ?></td>
+            <td class="text-end">RD$ <?= number_format((float)$r['monto'], 2) ?></td>
+            <td><span class="pill <?= $pillMap[$r['estado']] ?? '' ?>"><?= e($r['estado']) ?></span></td>
+            <td class="text-end"><button type="button" class="btn btn-sm" onclick="viewPago(<?= (int)$r['id'] ?>)" title="Ver detalle del pago"><i class="bi bi-eye"></i></button></td>
+          </tr>
+        <?php endforeach; if (!$rows): ?>
+          <tr><td colspan="9" class="text-center text-muted py-4">Sin pagos registrados para los filtros seleccionados</td></tr>
+        <?php endif; ?>
+        </tbody>
+      </table>
     <?php else: ?>
       <table class="table table-hover align-middle">
         <thead><tr>
@@ -276,5 +303,11 @@ $csvUrl = 'export_csv.php?' . http_build_query(array_filter([
 <div class="modal fade" id="ocDetailModal" tabindex="-1"><div class="modal-dialog modal-xl"><div class="modal-content">
   <div class="modal-header"><h5 class="modal-title" id="ocDetailTitle">Detalle de orden</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body" id="ocDetailBody"></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-navy" data-bs-dismiss="modal">Cerrar</button></div>
+</div></div></div>
+
+<div class="modal fade" id="pagoDetailModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="pagoDetailTitle">Detalle de pago</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="pagoDetailBody"></div>
   <div class="modal-footer"><button type="button" class="btn btn-outline-navy" data-bs-dismiss="modal">Cerrar</button></div>
 </div></div></div>

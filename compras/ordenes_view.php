@@ -4,6 +4,7 @@ if (!isset($AUTH_USER) || strcasecmp((string)realpath($_SERVER['SCRIPT_FILENAME'
     exit('Acceso directo no permitido.');
 }
 $canWriteCompras = can('compras.write', $AUTH_USER);
+$canWritePagos   = can('pagos.write', $AUTH_USER);
 $q = trim($_GET['q'] ?? '');
 $estFilter = trim($_GET['estado'] ?? '');
 $validEstados = ['Borrador', 'Pendiente', 'Parcialmente recibida', 'Recibida', 'Cancelada'];
@@ -43,7 +44,8 @@ $sql = "
            s.numero AS solicitud_numero,
            (SELECT COUNT(*) FROM orden_detalles od WHERE od.orden_id = oc.id) AS total_items,
            (SELECT COALESCE(SUM(od.cantidad), 0) FROM orden_detalles od WHERE od.orden_id = oc.id) AS total_unidades,
-           (SELECT COALESCE(SUM(od.cantidad_recibida), 0) FROM orden_detalles od WHERE od.orden_id = oc.id) AS unidades_recibidas
+           (SELECT COALESCE(SUM(od.cantidad_recibida), 0) FROM orden_detalles od WHERE od.orden_id = oc.id) AS unidades_recibidas,
+           (SELECT COALESCE(SUM(pp.monto), 0) FROM pagos_proveedores pp WHERE pp.orden_id = oc.id AND pp.estado = 'Registrado') AS monto_pagado
     $fromSql ORDER BY oc.id DESC LIMIT $perPage OFFSET $offset";
 
 $st = $db->prepare($sql);
@@ -110,9 +112,20 @@ $ocPill = [
           <td><?= $oc['solicitud_numero'] ? e($oc['solicitud_numero']) : 'Directa' ?></td>
           <td><?= (int)$oc['unidades_recibidas'] ?> / <?= (int)$oc['total_unidades'] ?> uds. (<?= (int)$oc['total_items'] ?> art.)</td>
           <td class="text-end">RD$ <?= number_format((float)$oc['total'], 2) ?></td>
-          <td><span class="pill <?= $ocPill[$oc['estado']] ?? '' ?>"><?= e($oc['estado']) ?></span></td>
+          <td>
+            <span class="pill <?= $ocPill[$oc['estado']] ?? '' ?>"><?= e($oc['estado']) ?></span>
+            <?php if ($oc['estado'] === 'Recibida'):
+              $paySt = computePaymentStatus((float)$oc['total'], (float)$oc['monto_pagado']);
+              $payPill = $paySt === 'Pagada' ? 'pill-ok' : ($paySt === 'Parcialmente pagada' ? 'pill-info' : 'pill-warn');
+            ?>
+              <div class="mt-1"><span class="pill <?= $payPill ?>"><?= e($paySt) ?></span></div>
+            <?php endif; ?>
+          </td>
           <td class="text-end text-nowrap">
             <button class="btn btn-sm" onclick="viewOc(<?= (int)$oc['id'] ?>)" title="Ver detalle y recepciones"><i class="bi bi-eye"></i></button>
+            <?php if ($canWritePagos && $oc['estado'] === 'Recibida' && ((float)$oc['total'] - (float)$oc['monto_pagado']) > 0.009): ?>
+              <a class="btn btn-sm text-success" href="?m=pagos&amp;from_orden=<?= (int)$oc['id'] ?>" title="Registrar pago"><i class="bi bi-cash-coin"></i></a>
+            <?php endif; ?>
             <?php if ($canWriteCompras && $oc['estado'] === 'Borrador'): ?>
               <button class="btn btn-sm" onclick="openOcForm(<?= (int)$oc['id'] ?>)" title="Editar"><i class="bi bi-pencil-square"></i></button>
               <button class="btn btn-sm text-primary" onclick="changeOcEstado(<?= (int)$oc['id'] ?>, 'Pendiente')" title="Confirmar / Pasar a Pendiente"><i class="bi bi-send-check-fill"></i></button>

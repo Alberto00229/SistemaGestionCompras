@@ -5,6 +5,7 @@ $m = $_GET['m'] ?? 'empleados';
 $CUSTOM_MODULES = [
     'solicitudes' => 'Solicitudes de artículos',
     'ordenes' => 'Órdenes de compra',
+    'pagos' => 'Pagos a proveedores',
     'consultas' => 'Consultas avanzadas',
     'reportes' => 'Reportes',
     'usuarios' => 'Gestión de usuarios',
@@ -14,7 +15,7 @@ if (!$isCustom && !isset($MODULES[$m])) $m = 'empleados';
 
 $canWriteCurrent = !$isCustom
     ? canWriteCatalog($m, $AUTH_USER)
-    : (in_array($m, ['solicitudes', 'ordenes'], true) ? can('compras.write', $AUTH_USER) : ($m === 'usuarios' ? can('usuarios.manage', $AUTH_USER) : false));
+    : (in_array($m, ['solicitudes', 'ordenes'], true) ? can('compras.write', $AUTH_USER) : ($m === 'pagos' ? can('pagos.write', $AUTH_USER) : ($m === 'usuarios' ? can('usuarios.manage', $AUTH_USER) : false)));
 
 if (!$isCustom) {
     $M = $MODULES[$m]; $T = $M['table']; $q = trim($_GET['q'] ?? '');
@@ -63,7 +64,7 @@ if (!$isCustom) {
   <i class="bi bi-bag-check-fill logo"></i>
   <nav>
     <a href="?m=empleados">Empleados</a><a href="?m=departamentos">Departamentos</a><a href="?m=articulos">Artículos</a><a href="?m=proveedores">Proveedores</a>
-    <a href="?m=solicitudes">Solicitudes</a><a href="?m=ordenes">Órdenes de compra</a><a href="?m=consultas">Consultas</a><a href="?m=reportes">Reportes</a>
+    <a href="?m=solicitudes">Solicitudes</a><a href="?m=ordenes">Órdenes de compra</a><a href="?m=pagos">Pagos</a><a href="?m=consultas">Consultas</a><a href="?m=reportes">Reportes</a>
     <?php if (can('usuarios.manage', $AUTH_USER)): ?>
       <a href="?m=usuarios">Usuarios</a>
     <?php endif; ?>
@@ -248,7 +249,11 @@ const DEFAULT_PER_PAGE = <?= (int)getPerPage() ?>, DEFAULT_STOCK_MIN = <?= (int)
 <script src="ui_common.js"></script>
 <?php if (!$isCustom && $canWriteCurrent): ?>
 <script src="app.js"></script>
-<?php elseif (in_array($m, ['solicitudes', 'ordenes', 'consultas'], true)): ?>
+<?php endif; ?>
+<?php if (in_array($m, ['solicitudes', 'ordenes', 'consultas'], true)): ?>
 <script src="compras.js"></script>
+<?php endif; ?>
+<?php if (in_array($m, ['pagos', 'consultas'], true)): ?>
+<script src="pagos.js"></script>
 <?php endif; ?>
 </body></html>

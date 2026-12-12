@@ -50,6 +50,15 @@ const HELP_CONTENT = {
       'No se permite recibir más unidades que las pendientes ni duplicar la misma recepción.',
     ],
   },
+  pagos: {
+    title: 'Ayuda — Pagos a proveedores',
+    items: [
+      'Solo se pueden registrar pagos para órdenes de compra en estado Recibida (mercancía recibida por completo).',
+      'Se permiten pagos parciales siempre que la suma de pagos registrados no supere el total de la orden.',
+      'Los estados de pago de la orden (Pendiente de pago, Parcialmente pagada y Pagada) se calculan automáticamente.',
+      'Únicamente el Administrador puede anular un pago indicando el motivo obligatorio; el registro se conserva en el historial.',
+    ],
+  },
   consultas: {
     title: 'Ayuda — Consultas avanzadas',
     items: [

@@ -105,6 +105,7 @@ $SIDE = [
   ['proveedores', 'bi-truck', 'Proveedores', 1],
   ['solicitudes', 'bi-cart-plus-fill', 'Solicitudes de artículos', 1],
   ['ordenes', 'bi-file-earmark-text-fill', 'Órdenes de compra', 1],
+  ['pagos', 'bi-cash-coin', 'Pagos a proveedores', 1],
   ['consultas', 'bi-search', 'Consultas', 1],
   ['reportes', 'bi-bar-chart-fill', 'Reportes', 1],
   ['usuarios', 'bi-shield-lock-fill', 'Usuarios', 1],
@@ -193,9 +194,19 @@ function validDateOrEmpty(?string $val): string {
     return checkdate($mo, $d, $y) ? $v : '';
 }
 
+function computePaymentStatus(float $total, float $pagado): string {
+    if ($pagado <= 0.0001) {
+        return 'Pendiente de pago';
+    }
+    if (($total - $pagado) > 0.009) {
+        return 'Parcialmente pagada';
+    }
+    return 'Pagada';
+}
+
 function queryConsultas(PDO $db, array $filters, ?int $limit = null, int $offset = 0): array {
     $tipo = $filters['tipo'] ?? 'solicitudes';
-    if (!in_array($tipo, ['solicitudes', 'ordenes', 'recepciones', 'inventario'], true)) {
+    if (!in_array($tipo, ['solicitudes', 'ordenes', 'recepciones', 'inventario', 'pagos'], true)) {
         $tipo = 'solicitudes';
     }
     $desde = validDateOrEmpty($filters['desde'] ?? '');
@@ -296,6 +307,36 @@ function queryConsultas(PDO $db, array $filters, ?int $limit = null, int $offset
                        p.nombre AS proveedor_txt, a.codigo AS articulo_codigo, a.nombre AS articulo_nombre, a.unidad,
                        rd.cantidad_recibida, COALESCE(r.observaciones, '') AS observaciones
                 $fromSql ORDER BY r.id DESC, rd.id ASC";
+    } elseif ($tipo === 'pagos') {
+        if ($desde !== '') { $where[] = 'pp.fecha_pago >= ?'; $params[] = $desde; }
+        if ($hasta !== '') { $where[] = 'pp.fecha_pago <= ?'; $params[] = $hasta; }
+        if ($provId > 0) { $where[] = 'oc.proveedor_id = ?'; $params[] = $provId; }
+        if (in_array($estado, ['Registrado', 'Anulado'], true)) {
+            $where[] = 'pp.estado = ?';
+            $params[] = $estado;
+        }
+        if ($q !== '') {
+            $where[] = "CONCAT_WS(' ', pp.numero, pp.fecha_pago, oc.numero, p.nombre, p.rnc, pp.metodo_pago, COALESCE(pp.numero_factura,''), COALESCE(pp.banco,''), COALESCE(pp.referencia_pago,''), COALESCE(pp.observaciones,'')) LIKE ?";
+            $params[] = "%$q%";
+        }
+        $fromSql = "FROM pagos_proveedores pp
+                    JOIN ordenes_compra oc ON oc.id = pp.orden_id
+                    JOIN proveedores p ON p.id = oc.proveedor_id
+                    LEFT JOIN usuarios u ON u.id = pp.registrado_por" . ($where ? ' WHERE ' . implode(' AND ', $where) : '');
+        $cntSt = $db->prepare("SELECT COUNT(*) $fromSql");
+        $cntSt->execute($params);
+        $total = (int)$cntSt->fetchColumn();
+
+        $sql = "SELECT pp.id, pp.numero, pp.orden_id, pp.fecha_pago, pp.monto, pp.metodo_pago,
+                       COALESCE(pp.numero_factura, '') AS numero_factura,
+                       COALESCE(pp.banco, '') AS banco,
+                       COALESCE(pp.referencia_pago, '') AS referencia_pago,
+                       COALESCE(pp.observaciones, '') AS observaciones,
+                       pp.estado, COALESCE(pp.motivo_anulacion, '') AS motivo_anulacion,
+                       oc.numero AS orden_numero, oc.total AS orden_total, p.nombre AS proveedor_txt, p.rnc AS proveedor_rnc,
+                       COALESCE(u.nombre, u.username, 'Sistema') AS registrado_por_txt,
+                       COALESCE((SELECT SUM(p2.monto) FROM pagos_proveedores p2 WHERE p2.orden_id = oc.id AND p2.estado = 'Registrado'), 0) AS orden_pagado
+                $fromSql ORDER BY pp.id DESC";
     } else {
         if ($artId > 0) { $where[] = 'a.id = ?'; $params[] = $artId; }
         if ($estado === '1' || $estado === 'Activo') { $where[] = 'a.estado = 1'; }
@@ -410,6 +451,60 @@ function queryReportes(PDO $db, string $desde, string $hasta, int $stockMin): ar
     $stLow = $db->prepare('SELECT id, codigo, nombre, COALESCE(marca, \'\') AS marca, unidad, existencia, estado FROM articulos WHERE estado = 1 AND existencia <= ? ORDER BY existencia ASC, nombre ASC');
     $stLow->execute([$stockMin]);
 
+    $stCxp = $db->prepare("
+        SELECT oc.id, oc.numero, oc.fecha, p.id AS proveedor_id, p.rnc, p.nombre AS proveedor_txt, oc.total,
+               COALESCE(pg.pagado, 0) AS pagado,
+               ROUND(GREATEST(0, oc.total - COALESCE(pg.pagado, 0)), 2) AS saldo_pendiente
+        FROM ordenes_compra oc
+        JOIN proveedores p ON p.id = oc.proveedor_id
+        LEFT JOIN (
+            SELECT orden_id, SUM(monto) AS pagado
+            FROM pagos_proveedores
+            WHERE estado = 'Registrado'
+            GROUP BY orden_id
+        ) pg ON pg.orden_id = oc.id
+        WHERE oc.estado = 'Recibida'$ocWhereSql
+        HAVING saldo_pendiente > 0.009
+        ORDER BY oc.fecha ASC, oc.id ASC
+    ");
+    $stCxp->execute($ocParams);
+    $cxpRows = $stCxp->fetchAll();
+    $cxpMonto = 0.0;
+    foreach ($cxpRows as &$cx) {
+        $cx['estado_pago'] = computePaymentStatus((float)$cx['total'], (float)$cx['pagado']);
+        $cxpMonto = round($cxpMonto + (float)$cx['saldo_pendiente'], 2);
+    }
+    unset($cx);
+
+    $pgCond = [];
+    $pgParams = [];
+    if ($desde !== '') { $pgCond[] = 'pp.fecha_pago >= ?'; $pgParams[] = $desde; }
+    if ($hasta !== '') { $pgCond[] = 'pp.fecha_pago <= ?'; $pgParams[] = $hasta; }
+    $pgWhereSql = $pgCond ? ' AND ' . implode(' AND ', $pgCond) : '';
+
+    $stPagKpi = $db->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(pp.monto), 0) AS total_pagado FROM pagos_proveedores pp WHERE pp.estado = 'Registrado'$pgWhereSql");
+    $stPagKpi->execute($pgParams);
+    $kpiPag = $stPagKpi->fetch() ?: ['cnt' => 0, 'total_pagado' => 0];
+
+    $stPagProv = $db->prepare("
+        SELECT p.id, p.rnc, p.nombre,
+               COUNT(CASE WHEN pp.estado = 'Registrado' THEN 1 END) AS pagos_registrados,
+               COALESCE(SUM(CASE WHEN pp.estado = 'Registrado' THEN pp.monto ELSE 0 END), 0) AS monto_pagado,
+               COALESCE((
+                   SELECT SUM(GREATEST(0, oc2.total - COALESCE(pg2.pagado, 0)))
+                   FROM ordenes_compra oc2
+                   LEFT JOIN (SELECT orden_id, SUM(monto) AS pagado FROM pagos_proveedores WHERE estado = 'Registrado' GROUP BY orden_id) pg2 ON pg2.orden_id = oc2.id
+                   WHERE oc2.proveedor_id = p.id AND oc2.estado = 'Recibida'
+               ), 0) AS saldo_por_pagar
+        FROM proveedores p
+        LEFT JOIN ordenes_compra oc ON oc.proveedor_id = p.id
+        LEFT JOIN pagos_proveedores pp ON pp.orden_id = oc.id$pgWhereSql
+        GROUP BY p.id, p.rnc, p.nombre, p.estado
+        HAVING pagos_registrados > 0 OR saldo_por_pagar > 0.009
+        ORDER BY saldo_por_pagar DESC, monto_pagado DESC, p.nombre ASC
+    ");
+    $stPagProv->execute($pgParams);
+
     return [
         'kpis' => [
             'ordenes_activas' => (int)$kpiInv['ordenes_activas'],
@@ -421,11 +516,17 @@ function queryReportes(PDO $db, string $desde, string $hasta, int $stockMin): ar
             'ordenes_pendientes' => (int)$kpiPend['ordenes_pendientes'],
             'unidades_pendientes' => (int)$kpiPend['unidades_pendientes'],
             'stock_bajo_count' => $lowCount,
+            'cxp_ordenes' => count($cxpRows),
+            'cxp_monto' => $cxpMonto,
+            'pagos_count' => (int)$kpiPag['cnt'],
+            'pagos_monto' => (float)$kpiPag['total_pagado'],
         ],
         'proveedores' => $stProv->fetchAll(),
         'departamentos' => $stDep->fetchAll(),
         'estados' => $stEst->fetchAll(),
         'stock_bajo' => $stLow->fetchAll(),
+        'cuentas_por_pagar' => $cxpRows,
+        'pagos_proveedores' => $stPagProv->fetchAll(),
     ];
 }
 

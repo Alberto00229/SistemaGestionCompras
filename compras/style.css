@@ -1,9 +1,9 @@
 :root { --navy: #0a2a6b; --navy-d: #061d4d; --bg: #e8e8e8; }
 body { background: var(--bg); font-size: .85rem; color: #222; }
 .topbar { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: var(--navy); display: flex; align-items: center; z-index: 20; }
-.topbar .logo { width: 56px; text-align: center; color: #fff; font-size: 1.5rem; background: var(--navy-d); line-height: 56px; }
-.topbar nav { display: flex; gap: 1.3rem; padding-left: 1.4rem; overflow-x: auto; white-space: nowrap; }
-.topbar a { color: #fff; text-decoration: none; font-weight: 600; font-size: .8rem; cursor: pointer; }
+.topbar .logo { width: 56px; flex: 0 0 56px; text-align: center; color: #fff; font-size: 1.5rem; background: var(--navy-d); line-height: 56px; }
+.topbar nav { display: flex; flex: 1 1 auto; min-width: 0; gap: .95rem; padding: 0 .75rem 0 1rem; overflow-x: auto; white-space: nowrap; }
+.topbar a { color: #fff; text-decoration: none; font-weight: 600; font-size: .78rem; cursor: pointer; }
 .topbar a.off { opacity: .5; cursor: not-allowed; }
 .topbar a.create { color: #7ee07e; }
 .sidebar { position: fixed; top: 56px; bottom: 0; left: 0; width: 56px; background: var(--navy); display: flex; flex-direction: column; align-items: center; padding-top: 12px; z-index: 10; }

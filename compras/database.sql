@@ -170,3 +170,30 @@ CREATE TABLE IF NOT EXISTS registro_intentos (
   INDEX idx_reg_ip_time (accion, ip_address, intento_en),
   INDEX idx_reg_id_time (accion, identificador, intento_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS pagos_proveedores (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  numero VARCHAR(30) NOT NULL UNIQUE,
+  orden_id INT NOT NULL,
+  fecha_pago DATE NOT NULL,
+  monto DECIMAL(12,2) NOT NULL,
+  metodo_pago ENUM('Transferencia bancaria','Cheque','Efectivo','Tarjeta corporativa','Otro') NOT NULL,
+  numero_factura VARCHAR(60) NULL,
+  banco VARCHAR(80) NULL,
+  referencia_pago VARCHAR(100) NULL,
+  observaciones VARCHAR(255) NULL,
+  estado ENUM('Registrado','Anulado') NOT NULL DEFAULT 'Registrado',
+  motivo_anulacion VARCHAR(255) NULL,
+  anulado_por INT NULL,
+  anulado_en DATETIME NULL,
+  idempotency_key VARCHAR(64) NOT NULL UNIQUE,
+  registrado_por INT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pagos_orden (orden_id),
+  INDEX idx_pagos_fecha (fecha_pago),
+  INDEX idx_pagos_estado (estado),
+  INDEX idx_pagos_metodo (metodo_pago),
+  FOREIGN KEY (orden_id) REFERENCES ordenes_compra(id),
+  FOREIGN KEY (registrado_por) REFERENCES usuarios(id) ON DELETE SET NULL,
+  FOREIGN KEY (anulado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

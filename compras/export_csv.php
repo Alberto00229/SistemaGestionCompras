@@ -15,10 +15,13 @@ $allowed = [
     'departamentos',
     'estados',
     'stock_bajo',
+    'cuentas_por_pagar',
+    'pagos_proveedores',
     'consultas_solicitudes',
     'consultas_ordenes',
     'consultas_recepciones',
     'consultas_inventario',
+    'consultas_pagos',
 ];
 
 if (!in_array($tipo, $allowed, true)) {
@@ -57,7 +60,7 @@ function csvPutSafe($out, array $row): void {
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF");
 
-if (in_array($tipo, ['proveedores', 'departamentos', 'estados', 'stock_bajo'], true)) {
+if (in_array($tipo, ['proveedores', 'departamentos', 'estados', 'stock_bajo', 'cuentas_por_pagar', 'pagos_proveedores'], true)) {
     $rep = queryReportes($db, $desde, $hasta, $stockMin);
     if ($tipo === 'proveedores') {
         fputcsv($out, ['ID', 'RNC', 'Proveedor', 'Órdenes', 'Unidades ordenadas', 'Unidades recibidas', 'Monto total (RD$)']);
@@ -73,6 +76,16 @@ if (in_array($tipo, ['proveedores', 'departamentos', 'estados', 'stock_bajo'], t
         fputcsv($out, ['Estado', 'Cantidad de órdenes', 'Monto total (RD$)']);
         foreach ($rep['estados'] as $r) {
             csvPutSafe($out, [$r['estado'], $r['cantidad'], number_format((float)$r['monto_total'], 2, '.', '')]);
+        }
+    } elseif ($tipo === 'cuentas_por_pagar') {
+        fputcsv($out, ['Orden ID', 'Número orden', 'Fecha', 'RNC', 'Proveedor', 'Total orden (RD$)', 'Pagado (RD$)', 'Saldo pendiente (RD$)', 'Estado pago']);
+        foreach ($rep['cuentas_por_pagar'] as $r) {
+            csvPutSafe($out, [$r['id'], $r['numero'], $r['fecha'], $r['rnc'], $r['proveedor_txt'], number_format((float)$r['total'], 2, '.', ''), number_format((float)$r['pagado'], 2, '.', ''), number_format((float)$r['saldo_pendiente'], 2, '.', ''), $r['estado_pago']]);
+        }
+    } elseif ($tipo === 'pagos_proveedores') {
+        fputcsv($out, ['Proveedor ID', 'RNC', 'Proveedor', 'Pagos registrados', 'Monto pagado (RD$)', 'Saldo por pagar (RD$)']);
+        foreach ($rep['pagos_proveedores'] as $r) {
+            csvPutSafe($out, [$r['id'], $r['rnc'], $r['nombre'], $r['pagos_registrados'], number_format((float)$r['monto_pagado'], 2, '.', ''), number_format((float)$r['saldo_por_pagar'], 2, '.', '')]);
         }
     } else {
         fputcsv($out, ['ID', 'Código', 'Artículo', 'Marca', 'Unidad', 'Existencia']);
@@ -108,6 +121,12 @@ if (in_array($tipo, ['proveedores', 'departamentos', 'estados', 'stock_bajo'], t
         fputcsv($out, ['Recepción ID', 'Fecha/Hora', 'Orden', 'Estado orden', 'Proveedor', 'Código artículo', 'Artículo', 'Unidad', 'Cantidad recibida', 'Observaciones']);
         foreach ($res['rows'] as $r) {
             csvPutSafe($out, [$r['recepcion_id'], $r['fecha'], $r['orden_numero'], $r['orden_estado'], $r['proveedor_txt'], $r['articulo_codigo'], $r['articulo_nombre'], $r['unidad'], $r['cantidad_recibida'], $r['observaciones']]);
+        }
+    } elseif ($subTipo === 'pagos') {
+        fputcsv($out, ['Pago ID', 'Número pago', 'Fecha pago', 'Orden', 'RNC', 'Proveedor', 'Método', 'Factura', 'Banco', 'Referencia', 'Monto (RD$)', 'Estado pago', 'Estado orden', 'Motivo anulación', 'Observaciones']);
+        foreach ($res['rows'] as $r) {
+            $ordPaySt = computePaymentStatus((float)$r['orden_total'], (float)$r['orden_pagado']);
+            csvPutSafe($out, [$r['id'], $r['numero'], $r['fecha_pago'], $r['orden_numero'], $r['proveedor_rnc'], $r['proveedor_txt'], $r['metodo_pago'], $r['numero_factura'], $r['banco'], $r['referencia_pago'], number_format((float)$r['monto'], 2, '.', ''), $r['estado'], $ordPaySt, $r['motivo_anulacion'], $r['observaciones']]);
         }
     } else {
         fputcsv($out, ['ID', 'Código', 'Artículo', 'Marca', 'Unidad', 'Existencia', 'Solicitado (Aprob.)', 'Ordenado', 'Recibido', 'Estado']);
